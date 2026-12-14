@@ -42,7 +42,7 @@ try{
       else assert.match(await page.locator('#measure-title').textContent(),/Wins Above Playoff Bubble/);
       await page.keyboard.press('Escape');
     }
-    for(const width of [320,390,915,1280]){
+    for(const width of [320,390,550,768,915,1280]){
       await page.setViewportSize({width,height:900});
       await go('dynasty');
       const layout=await page.locator('#cards .card').first().evaluate(c=>{
@@ -64,9 +64,17 @@ try{
         await page.screenshot({path:process.env.SCREENSHOT_DIR+'/sched-'+width+'.png'});
       }
       assert.equal(await page.locator('.wapb-game').count(),36);
+      const summaries=page.locator('#scheds .qsum');
+      assert.equal(await summaries.count(),3);
+      for(const summary of await summaries.all()){
+        assert.deepEqual(await summary.locator('.qd').allTextContents(),['Q1A','Q1','Q2','Q3','Q4','FCS']);
+        const records=await summary.locator('.qrec').allTextContents();
+        assert.equal(records.length,6);
+        assert.ok(records.includes('0-0'));
+        assert.ok(await summary.evaluate(e=>e.scrollWidth<=e.clientWidth));
+      }
       if(year==='2027'){
-        const central=page.locator('#scheds .card').filter({hasText:'Central Michigan'}).filter({has:page.locator('.qsum .qq1a')});
-        assert.deepEqual((await central.locator('.qsum .qd').allTextContents()).slice(0,2),['Q1A','Q1']);
+        assert.deepEqual(await summaries.last().locator('.qrec').allTextContents(),['1-0','2-0','0-0','4-1','5-0','0-0']);
       }
       const totals=await page.locator('#scheds .card').evaluateAll(cs=>cs.map(c=>[...c.querySelectorAll('.wapb-game')].at(-1).lastChild.lastChild.textContent));
       assert.deepEqual(totals,year==='2027'?['+0.649','-6.386','+0.393']:['-2.117','-7.199','-1.264']);

@@ -380,18 +380,16 @@ const QUADLABEL={Q1:'Quad 1',Q1A:'Quad 1A',Q2:'Quad 2',Q3:'Quad 3',Q4:'Quad 4',N
    never added to it. The badge on a game shows the finer label where it applies. */
 const QUADORDER=['Q1A','Q1','Q2','Q3','Q4','NF'];
 function quadSummary(p){
-  const parts=QUADORDER.map(q=>{
-    const cell=val(p,q==='NF'?'qnf':q.toLowerCase());
-    return (cell&&cell.v)?{q,rec:cell.v}:null;
-  }).filter(x=>x&&x.rec!=='0-0');
-  if(!parts.length)return null;
   const line=el('div',{class:'qsum'});
-  parts.forEach((x,i)=>{
-    if(i)line.append(el('span',{class:'qsep'},'·'));
-    line.append(el('span',{class:'qd q'+x.q.toLowerCase()},x.q==='NF'?'FCS':x.q));
-    line.append(el('span',{class:'qrec'},x.rec));
-  });
-  return line;
+  for(const q of QUADORDER){
+    const record=val(p,q==='NF'?'qnf':q.toLowerCase()).v;
+    if(record==null)continue;
+    line.append(el('span',{class:'qpair'},[
+      el('span',{class:'qd q'+q.toLowerCase()},q==='NF'?'FCS':q),
+      el('span',{class:'qrec'},record)
+    ]));
+  }
+  return line.childElementCount?line:null;
 }
 function renderSched(){
   const host=$('#scheds'); host.innerHTML='';
