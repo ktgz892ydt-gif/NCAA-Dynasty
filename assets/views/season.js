@@ -1,3 +1,4 @@
+import {createQuadMap} from './quad-map.js';
 // Each mount owns its DOM and global event subscriptions. Destroy before switching seasons.
 export function mountSeason(root,DATA,initial={},onView=()=>{}){
 const events=new AbortController();
@@ -146,7 +147,7 @@ $('#nteams').textContent = val(P[0],'srs').of ?? '—';
 
 /* ---------- tabs ---------- */
 let view=initial.view||'dynasty';
-const views=['dynasty','h2h','sched','national','leaders','compare'];
+const views=['dynasty','h2h','sched','national','leaders','maps','compare'];
 function setView(next,notify=false){
   view=views.includes(next)?next:'dynasty';
   [...$('#tabs').children].forEach(b=>{b.classList.toggle('on',b.dataset.v===view);b.setAttribute('aria-current',b.dataset.v===view?'page':'false');});
@@ -658,6 +659,12 @@ function cmpPaint(){
   host.replaceChildren(...kids);
 }
 
+let quadMap;
+function renderMap(){
+  quadMap ??= createQuadMap($('#v-maps'),DATA,initial.mapState,events.signal);
+  quadMap.render();
+}
+
 /* ---------- render ---------- */
 function render(){
   if(view==='dynasty'){renderCards();renderLead();}
@@ -665,6 +672,7 @@ function render(){
   else if(view==='sched')renderSched();
   else if(view==='national')renderNational();
   else if(view==='leaders')renderLeaders();
+  else if(view==='maps')renderMap();
   else if(view==='compare')renderCompare();
 }
 let resizeFrame;
@@ -676,7 +684,7 @@ setView(view);
 return {
   setView, render, toggleTheme,
   closeOverlays:()=>{if(dialog.open)dialog.close();hideTT();},
-  state:()=>({view,h2hStat,natStat,leadCat,comparePhase:cmpPhase==='done'?'done':'idle'}),
+  state:()=>({view,h2hStat,natStat,leadCat,mapState:quadMap?.state()??initial.mapState,comparePhase:cmpPhase==='done'?'done':'idle'}),
   destroy:()=>{events.abort();cmpClear();cancelAnimationFrame(resizeFrame);if(dialog.open)dialog.close();document.body.classList.remove('dialog-open');root.replaceChildren();}
 };
 }
