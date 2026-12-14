@@ -336,17 +336,13 @@ The current in-sample Brier score is 0.16237; leaving each week out when fitting
 
 ## FOOT and résumé quadrants
 
-FOOT is this site's analogue of men's basketball's NET, and quadrants are the part of NET actually worth having. `scripts/update_foot.py` builds both in one pass; `DATA.footMethod` and `DATA.quadMethod` carry the parameters.
-
 ### The rating
 
-FOOT is an equal-weight composite of the two verdicts the site already reaches separately: Strength of Record (what a team achieved) and SRS (how strong it has been). #1 is best, out of 138 FBS teams. The five synthetic FCS buckets supply opponent context but receive no FOOT rank.
+FOOT weights season performance (SRS) and résumé (WAPB) equally. For each measure, the builder subtracts that season’s FBS mean from the full-precision value and divides by the FBS population standard deviation. It averages the two standardized values. This preserves differences in the size of the gaps between teams. The five synthetic FCS buckets supply opponent context and stay outside the population.
 
-The legs are combined as van der Waerden normal scores of each team's **rank** in that leg — `Φ⁻¹((138 − rank + 0.5) / 138)` — rather than of the underlying values. This is not cosmetic. SOR's own quantity is a probability that saturates badly: its median across the field is 1.000 in both published seasons, because nearly every team is overwhelmingly likely to match a top-25 benchmark's win total. Averaged on its own scale against a points-denominated rating, it would contribute almost nothing while appearing to carry half the weight. Ranking first removes the problem and makes the two seasons comparable regardless of how either leg's distribution shifts.
+A score of zero is average for that season. Higher scores rank first, with ties compared at 12 decimal places. The display rounds scores to three decimals. For example, Western Michigan finished 2027 at +1.515 (#14) and Central Michigan at +1.764 (#10).
 
-The weights are 0.5 and 0.5. That is not tuned and is not offered as tuned. The NCAA has never published NET's internal weights, so there is no external figure to copy, and a fitted weight would need a validation set this dynasty does not have. An even split is the only choice that asserts nothing.
-
-FOOT reorders the field meaningfully against both of its parents — in 2027 TCU is SOR #1 and SRS #12, and lands at FOOT #3 — but it is a summary of a finished season, not a forecast and not an official ranking. It inherits every caveat of both legs.
+WAPB uses the same win probability model as SOR. The benchmark is the average SRS of the teams ranked 10th through 14th by SRS. For each game, **Bubble win %** estimates the benchmark team’s chance of beating that opponent at the same site. WAPB measures the difference between actual wins and the benchmark’s expected wins. SOR ranks play no role in FOOT. The two FOOT inputs share information because WAPB uses opponent SRS. The equal split is a design choice for summarizing a season.
 
 ### Quadrants
 
@@ -376,22 +372,18 @@ Quad 1A is the top slice of Quad 1: a top 6 opponent at home, top 10 at a neutra
 | at Kansas State, won 34–6 | #24 | Quad 1 |
 | at Western Michigan, won 52–7 | #14 | **Quad 1A** |
 
-Only the second is elite, and only Quad 1A says so. Nationally these are rare: 14 teams managed a Quad 1A win in 2027 and 23 in 2026, and 64 and 66 teams respectively never got the chance. A 0–0 therefore means scarce opportunity rather than missing data, which is why the explanation on the page carries the national count.
+Across the FBS field, 14 teams recorded a Quad 1A win in 2027 and 23 in 2026. Another 66 and 69 teams respectively had no such games. A 0–0 record means no opportunities.
 
 **Two things it is not.** It is not a fifth tier: it is reported beside the quadrants and never added into them, because folding it in would count every elite game twice and break the reconciliation. `update_foot.py` refuses to build if the 1A boundaries are not strictly inside the Quad 1 boundaries, and `test_foot.py` checks both that containment and that 1A stays out of the identity.
 
 And unlike the four quadrants, **the 1A split is a media and bracketology convention, not an official NCAA definition.** The NCAA defines only Quadrants 1 to 4; the 15/25/40 boundaries come from team sheets and bracketology practice. Everything else on this page inherits official numbers, so the weaker provenance is recorded rather than glossed.
 
-### Two limits worth stating
+### Interpretation
 
-**Quad 1 is sparse, and that is the finding rather than a flaw.** A basketball team plays about thirty-one games and sees roughly ten Quad 1 opponents. Here the mean is 1.75 (2026) and 1.80 (2027), the median is one and two, and 37 and 31 teams respectively get no Quad 1 game at all. The tiers are deliberately not widened to fill the row: any wider boundary would be a number invented here rather than inherited, and most FBS teams genuinely never play an elite opponent. An empty row therefore means no opportunity, not missing data.
-
-The resulting distribution is lopsided by design — in 2027, Quad 1 and Quad 2 are 15% and 14% of all team-games while Quad 4 is 43%.
-
-**The scheme is circular, in the same way the NCAA's is.** Quadrants are keyed on a FOOT rank that itself contains a results term, so a team's tier depends in part on results. It is a single pass, not an iteration, so the assignment is well defined and reproducible — but it is not an independent measurement of schedule quality, and it should not be read as one. SOS remains the site's opponent-strength measure.
+FBS teams averaged 1.77 Quad 1 games in 2026 and 1.83 in 2027. There were 35 teams with no Quad 1 games in 2026 and 31 in 2027. The quadrant boundaries depend on the opponent’s season results through FOOT. SOS remains the separate measure of opponent strength.
 
 ### Rebuilding
 
-FOOT runs after SOR in `scripts/build_season.py` and is available exactly when SOR is: a season with fewer than 25 ranked teams, or one where the SOR fit fails, gets `unavailable` in both method blocks and blank cells rather than a partial rating. Rebuild after any change to the scoreboard, the SRS source or the home-field parameter.
+`scripts/build_season.py` fits the win probability model, calculates WAPB, then calls `scripts/update_foot.py` to compute FOOT and assign quadrants. If a season lacks the 25 FBS teams required for the shared fit or the fit is unavailable, FOOT and quadrants are unavailable. Both inputs must vary across the field. The generated `footMethod` block records weights and population statistics, and `quadMethod` records the cut points.
 
-One cross-version note. FOOT's own arithmetic cannot drift the way the efficiency solve could — its only float sum has two terms, so there is nothing for a compensated sum to compensate, and substituting CPython 3.12's `sum()` changes nothing. What it does depend on is `statistics.NormalDist().inv_cdf`. If a future CPython changes that approximation, every tier boundary moves at once and nothing else in the suite would notice, so `test_foot.py` pins the normal scores the published seasons were built with.
+Rebuild after changing scores, home-field adjustments or rating inputs. The tests independently check the standardized scores and ranks for every FBS team and reconcile the quadrant totals with each team’s record.

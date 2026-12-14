@@ -77,6 +77,8 @@ class MultiSeasonTests(unittest.TestCase):
         self.assertIsNone(data['values']['W. Michigan']['sor']['v'])
         self.assertIsNone(data['values']['W. Michigan']['wapb']['v'])
         self.assertIn('unavailable',data['wapbMethod'])
+        self.assertIn('unavailable',data['footMethod'])
+        self.assertIsNone(data['values']['W. Michigan']['foot']['v'])
         self.assertIsNone(data['values']['W. Michigan']['av_team_off']['v'])
         (folder/'season.json').write_text('corrupted generated output')
         self.assertEqual(build('2027',self.root),data)

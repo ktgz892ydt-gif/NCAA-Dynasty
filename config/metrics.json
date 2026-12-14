@@ -66,15 +66,6 @@
     "hide": true
   },
   {
-    "key": "wapb",
-    "name": "WAPB",
-    "group": "Results",
-    "fmt": "signed2",
-    "higherBetter": true,
-    "pick": "WAPB · Wins Above Playoff Bubble",
-    "hide": true
-  },
-  {
     "group": "Results",
     "name": "SRS",
     "key": "srs",
@@ -112,17 +103,17 @@
     "group": "Résumé",
     "name": "FOOT",
     "key": "foot",
-    "fmt": "rank",
-    "higherBetter": false,
-    "pick": "FOOT · Résumé and efficiency composite"
+    "fmt": "signed3",
+    "higherBetter": true,
+    "pick": "FOOT · SRS and WAPB rating"
   },
   {
+    "key": "wapb",
+    "name": "WAPB",
     "group": "Résumé",
-    "name": "Quad 1 Record",
-    "key": "q1",
-    "fmt": "record",
-    "higherBetter": null,
-    "pick": "Q1 · Record against Quad 1 opponents"
+    "fmt": "signed2",
+    "higherBetter": true,
+    "pick": "WAPB · Wins Above Playoff Bubble"
   },
   {
     "group": "Résumé",
@@ -131,6 +122,14 @@
     "fmt": "record",
     "higherBetter": null,
     "pick": "Q1A · Record against the top slice of Quad 1"
+  },
+  {
+    "group": "Résumé",
+    "name": "Quad 1 Record",
+    "key": "q1",
+    "fmt": "record",
+    "higherBetter": null,
+    "pick": "Q1 · Record against Quad 1 opponents"
   },
   {
     "group": "Résumé",

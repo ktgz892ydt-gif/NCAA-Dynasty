@@ -8,12 +8,13 @@ side, an off-by-one at a cut point - breaks that sum.
 import copy
 import json
 import math
-import statistics
+import numpy as np
+from calculations.national import calculate
 import unittest
 from season_io import ROOT
 from update_foot import (BUCKETS, FOOT_KEYS, NET_1A, NET_CUTS, NET_FIELD, WEIGHTS,
                          bucket, competition_ranks, cut_points, elite_cut_points,
-                         is_elite, normal_score, update_foot)
+                         is_elite, standardize, update_foot)
 
 SEASONS = ('2026', '2027')
 
@@ -77,47 +78,51 @@ class FootTests(unittest.TestCase):
                            for row in self.ranked(data))
             self.assertEqual(reported, against, season)
 
-    def test_both_legs_change_the_order(self):
-        """Guards the wiring: a leg that is silently ignored would show up here.
-
-        The SRS leg has to be compared at full precision. DATA.ratings carries
-        SRS rounded to two decimals, which ties teams that the solve separates,
-        so a comparison against that column differs from FOOT even when FOOT is
-        nothing but SRS - and a dropped SOR leg would pass unnoticed. AdjEM is
-        the full-precision margin, and test_efficiency pins it to SRS.
-        """
-        self.assertEqual(dict(WEIGHTS), {'sor': 0.5, 'srs': 0.5})
+    def test_scores_and_ranks_use_full_precision_values(self):
+        self.assertEqual(WEIGHTS, {'srs': 0.5, 'wapb': 0.5})
         for season, data in self.seasons.items():
+            if season == '2026':
+                source = json.loads((ROOT / 'data/seasons/2026/inputs/srs-reference.json').read_text())
+            else:
+                settings = json.loads((ROOT / 'config/methods/v1.json').read_text())
+                source = calculate(data['scoreboard'], data['metadata'], settings)[2]
             rows = self.ranked(data)
-            field = len(rows)
-            sor_rank = {r['t']: r['sor'] for r in rows}
-            srs_rank = competition_ranks({r['t']: r['adjem'] for r in rows},
-                                         [r['t'] for r in rows])
-            foot = {r['t']: r['footrank'] for r in rows}
-            only_sor = competition_ranks(
-                {t: normal_score(sor_rank[t], field) for t in foot}, list(foot))
-            only_srs = competition_ranks(
-                {t: normal_score(srs_rank[t], field) for t in foot}, list(foot))
-            self.assertNotEqual(foot, only_sor, f'{season}: SRS leg is doing nothing')
-            self.assertNotEqual(foot, only_srs, f'{season}: SOR leg is doing nothing')
-            moved = sum(1 for t in foot if foot[t] != only_srs[t])
-            self.assertGreater(moved, field // 4, f'{season}: SOR leg barely registers')
+            raw = np.array([[source['ratings'][r['t']], r['wapb']] for r in rows])
+            scores = ((raw - raw.mean(axis=0)) / raw.std(axis=0)).mean(axis=1)
+            for r, score in zip(rows, scores):
+                self.assertAlmostEqual(r['foot'], score, places=10, msg=r['t'])
+                self.assertEqual(r['footrank'], 1 + int((scores > score).sum()))
+            self.assertAlmostEqual(math.fsum(r['foot'] for r in rows), 0.0, places=10)
+            self.assertEqual(data['footMethod']['weights'], WEIGHTS)
+            self.assertEqual([x['t'] for x in data['nationalLeaders']['foot']],
+                             [rows[i]['t'] for i in np.argsort(-scores)[:10]])
+            for entry in data['nationalLeaders']['foot']:
+                r = next(row for row in rows if row['t'] == entry['t'])
+                self.assertEqual((entry['v'], entry['rank']), (r['foot'], r['footrank']))
+            for short, team in data['canon'].items():
+                row = next(r for r in rows if r['t'] == team)
+                self.assertEqual(data['values'][short]['foot'],
+                                 {'v': row['foot'], 'rank': row['footrank'], 'of': len(rows)})
 
-    def test_normal_score_is_monotone_and_centred(self):
-        field = 138
-        scores = [normal_score(r, field) for r in range(1, field + 1)]
-        self.assertEqual(scores, sorted(scores, reverse=True))
-        self.assertAlmostEqual(math.fsum(scores), 0.0, places=9)
-        self.assertAlmostEqual(scores[0], -scores[-1], places=12)
-        for bad in (0, field + 1, -1):
+    def test_no_rank_inputs(self):
+        source = json.loads((ROOT / 'data/seasons/2026/inputs/srs-reference.json').read_text())
+        data = load('2026')
+        for row in data['ratings']:
+            row.pop('sor')
+            row.pop('wapbRank')
+        before = [r['foot'] for r in data['ratings']]
+        update_foot(data, source)
+        for old, r in zip(before, data['ratings']):
+            if old is not None:
+                self.assertAlmostEqual(old, r['foot'], places=10)
+        self.ranked(data)[0]['wapb'] = None
+        with self.assertRaisesRegex(ValueError, 'WAPB'):
+            update_foot(data, source)
+
+    def test_standardization_requires_finite_values_and_variation(self):
+        for pair in [(1, 1), (1, None), (1, math.nan), (math.inf, 1)]:
             with self.assertRaises(ValueError):
-                normal_score(bad, field)
-
-    def test_rank_transform_is_what_keeps_the_legs_comparable(self):
-        """SOR's own probability saturates; the test records why ranks are used."""
-        for season, data in self.seasons.items():
-            probabilities = [t['match_probability'] for t in data['sorMethod']['teams'].values()]
-            self.assertGreater(statistics.median(probabilities), 0.99, season)
+                standardize(dict(zip('ab', pair)), 'WAPB')
 
     # ---------- the quadrant boundaries ----------
 
@@ -178,8 +183,8 @@ class FootTests(unittest.TestCase):
             for short, games in data['schedules'].items():
                 for game in games:
                     self.assertEqual(game['oppFoot'], ranks[game['opp']], season)
-                    self.assertEqual(game['quad'],
-                                     'NF' if game['oppFoot'] is None else game['quad'])
+                    cuts = cut_points(data['footMethod']['ranked_teams'])
+                    self.assertEqual(game['quad'], bucket(game['oppFoot'], game['site'], cuts))
 
     # ---------- Quad 1A ----------
 
@@ -247,26 +252,14 @@ class FootTests(unittest.TestCase):
 
     # ---------- reproducibility ----------
 
-    def test_normal_scores_are_pinned_across_python_versions(self):
-        """The one real cross-version risk, and the reason this test exists.
-
-        FOOT's own arithmetic cannot drift the way the efficiency solve could:
-        its only float sum has two terms, so there is nothing for a compensated
-        sum to compensate, and swapping CPython 3.12's sum() in changes nothing.
-        What it does lean on is statistics.NormalDist().inv_cdf. If a future
-        CPython changes that approximation, every rank boundary moves at once
-        and nothing else in the suite would notice. These are the values this
-        site's published seasons were built with.
-        """
-        expected = {1: 2.6853044354631836, 2: 2.2948952092430948,
-                    69: 0.009082111356683936, 70: -0.009082111356683936,
-                    138: -2.685304435463185}
-        for rank, value in expected.items():
-            # Ten places catches any real change to the approximation while
-            # staying far outside last-bit differences between builds. The
-            # margin that actually protects the ranks is asserted below.
-            self.assertAlmostEqual(normal_score(rank, 138), value, places=10,
-                                   msg=f'rank {rank}')
+    def test_preview_ranks_and_resume_order(self):
+        expected = {'2026': [42, 118, 44], '2027': [14, 99, 10]}
+        for season, data in self.seasons.items():
+            self.assertEqual([data['values'][t]['foot']['rank'] for t in
+                              ('W. Michigan', 'E. Michigan', 'C. Michigan')], expected[season])
+            resume = [m['key'] for m in data['statMeta'] if m['group'] == 'Résumé' and not m.get('hide')]
+            self.assertEqual(resume[:4], ['foot', 'wapb', 'q1a', 'q1'])
+            self.assertEqual(sum(m['key'] == 'wapb' for m in data['statMeta']), 1)
 
     def test_published_ratings_reproduce_from_the_published_inputs(self):
         """The real reproducibility guard: recompute and compare to what shipped."""
@@ -281,10 +274,7 @@ class FootTests(unittest.TestCase):
             self.assertEqual(was['footrank'], now['footrank'], was['t'])
             self.assertEqual(was['quads'], now['quads'], was['t'])
             if was['foot'] is not None:
-                # The score itself must not be pinned bit-for-bit. It is built
-                # from inv_cdf, whose last bits may differ between CPython
-                # builds, and asserting equality here failed CI on 3.12 while
-                # every rank and every quadrant record was unchanged.
+                # Allow last-bit variation across Python builds.
                 self.assertAlmostEqual(was['foot'], now['foot'], places=10,
                                        msg=was['t'])
 
@@ -297,16 +287,7 @@ class FootTests(unittest.TestCase):
                          [r.get('foot') for r in once['ratings']])
 
     def test_rank_boundaries_sit_far_above_float_noise(self):
-        """Why the ranks survive a different CPython or a different BLAS.
-
-        FOOT scores land on a lattice of (SOR rank, SRS rank) integer pairs, so
-        two teams are either exactly level or separated by a wide margin. The
-        drift this has to absorb is about 1e-13 for a foreign BLAS and about
-        1e-15 for inv_cdf; competition_ranks also rounds at 1e-12 before
-        comparing. Asserting a floor of 1e-9 leaves three orders of headroom
-        over the drift and four below the margin actually observed, and would
-        fire if the composite ever became fragile.
-        """
+        """Check that solver rounding cannot change adjacent published ranks."""
         for season, data in self.seasons.items():
             scores = sorted(r['foot'] for r in self.ranked(data))
             gaps = [b - a for a, b in zip(scores, scores[1:]) if b > a]

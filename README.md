@@ -22,7 +22,13 @@ WAPB measures how far a team's win total exceeded or fell short of what a playof
 
 Each season uses the average full-precision SRS of FBS teams ranked 10th through 14th. The builder uses the same fitted win probability model and home-field adjustment as SOR. A win adds one minus the bubble team's win probability. A loss subtracts that probability. Repeat games count separately, and synthetic FCS opponents contribute to schedules but receive no rank. The builder sums unrounded values and compares scores to 12 decimals for ties.
 
-The schedule shows the bubble team's win probability, the game's contribution and the running total using full-season ratings. These are retrospective estimates. Dynasty, Head-to-Head, National, Quad Maps and History show season values. WAPB is unavailable when the SOR probability fit is unavailable. FOOT still weights SOR and SRS equally.
+On Schedules, **Bubble win %** estimates how often a borderline playoff team would win against that opponent at the same location using full-season ratings. **Game** shows the change in WAPB and **Total** shows the running sum. These are retrospective estimates. Dynasty, Head-to-Head, National, Quad Maps and History show season values. WAPB is unavailable when the SOR probability fit is unavailable.
+
+## FOOT and résumé quadrants
+
+FOOT gives equal weight to SRS and WAPB. Each season, the builder standardizes each measure across all rated FBS teams using its mean and population standard deviation. The average of those two z-scores is the FOOT rating. A positive rating is above the FBS average. The highest score earns the #1 rank. SOR remains a separate measure.
+
+The Résumé section shows the FOOT score and national rank, followed by WAPB and the quadrant records. Each opponent's FOOT rank and game location determine the quadrant. Quad Maps offers both FOOT rating and FOOT rank as axes. See [the calculation notes](docs/2026-background.md#foot-and-résumé-quadrants).
 
 ## Files
 
@@ -96,7 +102,7 @@ Initialization creates blank, unpublished inputs. Publishing updates the local m
 - Ratings are season-relative. Method versions, game lengths and coverage should be considered when comparing years.
 - Missing values stay `null`, displayed as a dash; absent stats are never copied from the previous season.
 - A complete recording can still be a capped player list. The TFL view ranks captured players only.
-- For standard seasons, scoreboard-derived records, points, MOV, Pythagorean expectation, SRS, Elo, Bradley–Terry, Glicko, SOS, SOR, WAPB and adjusted scoring efficiency are generated. Other measures require verified season inputs; missing ones stay blank. The special 2026 AV reconciliation does not run on another year.
+- For standard seasons, scoreboard-derived records, points, MOV, Pythagorean expectation, SRS, Elo, Bradley–Terry, Glicko, SOS, SOR, WAPB, FOOT, quadrant records and adjusted scoring efficiency are generated. Other measures require verified season inputs; missing ones stay blank. The special 2026 AV reconciliation does not run on another year.
 - SOR needs at least 25 eligible teams and a valid probability fit. In-progress data can leave it unavailable.
 
 Further details: [Migration report](docs/migration-report.md), [data contract](docs/data-contract.md), [original plan](docs/multi-season-plan.md), [2026 source notes](data/seasons/2026/source-notes.md), and [archived 2026 background](docs/2026-background.md).

@@ -125,13 +125,6 @@ def build(season, root=ROOT):
                 if meta['status']=='finalized':raise
                 d['sorMethod']={'ranked_teams':len(eligible),'benchmark_srs':None,'unavailable':'Insufficient results for a stable probability fit.'}
         update_efficiency(d)
-        # FOOT is built on the SOR rank, so it is available exactly when SOR is.
-        if len(eligible)>=25 and not d['sorMethod'].get('unavailable'):
-            try:update_foot(d,source)
-            except ValueError:
-                if meta['status']=='finalized':raise
-                foot_unavailable(d,'Strength of Record ranks were not usable.')
-        else:foot_unavailable(d,'Needs the 25-team Strength of Record benchmark.')
         d['teams']=allshort
     if not legacy and (inp/'national-leaders.json').exists():
         national=read(inp/'national-leaders.json')
@@ -141,7 +134,15 @@ def build(season, root=ROOT):
                 raise ValueError('Invalid national statistical leaders input.')
         d['nationalLeaders'].update(national)
         d['nationalStatCoverage']=read(inp/'national-stat-coverage.json')
+    # WAPB shares the SOR probability fit. FOOT uses the resulting wins, not SOR ranks.
     update_wapb(d,source)
+    if 'unavailable' in d['wapbMethod']:
+        foot_unavailable(d,'Needs WAPB and full-precision SRS for the FBS field.')
+    else:
+        try:update_foot(d,source)
+        except ValueError:
+            if meta['status']=='finalized':raise
+            foot_unavailable(d,'Insufficient data for a stable FOOT rating.')
     sources=[read(p) for p in sorted((folder/'leaders').glob('*.json'))]
     for s in sources:
         d['playerLeaders'].setdefault(s['category'],{'columns':s['columns'],'sortedBy':s['sortedBy'],'rows':[]})
@@ -156,7 +157,7 @@ def build(season, root=ROOT):
     if not legacy and (inp/'av-notes.json').exists():d['avNotes']=read(inp/'av-notes.json')
     if legacy:reconcile(d,read(inp/'verified-corrections.json'))
     else:
-        for m in d['statMeta']:m['hide']=m['key'] in ['srs','sos','sor','wapb','mov']
+        for m in d['statMeta']:m['hide']=m['key'] in ['srs','sos','sor','mov']
     d['missingRows']=[{'group':m['group'],'name':m['name']} for m in d['statMeta'] if not m.get('hide') and all(d['values'][t].get(m['key'],{}).get('v') is None for t in d['teams'])]
     d.update(schemaVersion=1,metadata=meta,summaries=read(folder/'summaries.json'),teamConfig=teams,
              sourceChecksums=input_digest(folder,root))

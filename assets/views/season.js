@@ -16,7 +16,7 @@ const SVNS="http://www.w3.org/2000/svg";
 const sv=(t,a={})=>{const e=document.createElementNS(SVNS,t);for(const k in a)if(a[k]!=null)e.setAttribute(k,a[k]);return e;};
 
 const P=DATA.teams, FULL=DATA.full, META=DATA.statMeta;
-/* SOS, SOR, WAPB, SRS and MOV head every summary card, so the stat table skips them.
+/* SOS, SOR, SRS and MOV stay on summary cards. WAPB also appears in Résumé.
    They stay in META for the head-to-head picker and the national tables. */
 const TABLE=META.filter(m=>!m.hide);
 const byKey={}; META.forEach(m=>byKey[m.key]=m);
@@ -54,7 +54,7 @@ const EXPLANATIONS={
     detail:`This is our estimated national résumé rank: #1 is strongest, out of ${(DATA.sorMethod?.ranked_teams??0)} FBS teams. Everyone is compared with the same reference team, rated ${(DATA.sorMethod?.benchmark_srs?.toFixed(2)??'unavailable')} SRS points—the average of this season’s top 25 FBS teams by SRS. We estimate its chance in each game using opponent strength and home, away or neutral location, then its chance of matching or exceeding your wins. A smaller chance earns a better rank. All played games count, including repeat opponents and FCS opponents using their synthetic ratings. Your scoring margins are not directly rewarded, but the SRS inputs reflect season scoring margins. This assumes independent games and uses a model fitted to this season’s results; it is a retrospective estimate, not an official ranking or a forecast.`},
   wapb:{title:'WAPB · Wins Above Playoff Bubble',
     summary:'How many more or fewer games did this team win than a playoff bubble team would expect to win on the same schedule?',
-    detail:'We use the average strength of the teams ranked 10th through 14th in SRS this season. Each opponent and game location affects the benchmark. A +0.65 means the team finished 0.65 wins above expectations. On Schedules, Bubble shows the benchmark team’s chance of winning, Game shows the impact of that result, and Total tracks WAPB through that week using season ratings. A positive total does not guarantee a playoff spot.'},
+    detail:'We use the average strength of the teams ranked 10th through 14th in SRS this season. Each opponent and game location affects the benchmark. A +0.65 means the team finished 0.65 wins above expectations. On Schedules, Bubble win % shows the benchmark team’s chance of winning, Game shows the impact of that result, and Total tracks WAPB through that week using season ratings. A positive total does not guarantee a playoff spot.'},
   mov:{title:'MOV · Margin of Victory',summary:'Your average scoring margin across every game, including losses.',
     detail:'An MOV of +10 means the team scored ten more points than its opponents per game on average. Negative values mean it was outscored. Higher is better; MOV does not adjust for opponent strength.'},
   adjo:{title:'AdjO \u00b7 Adjusted Offense',summary:'Points a team would be expected to score per game against an average defence, on a neutral field.',
@@ -71,10 +71,12 @@ const EXPLANATIONS={
     detail:'The name is inherited from the dynasty workbook, but the measure compares the offense with itself rather than with the defense. 1.00 is an even split of play calls; above 1.00 leans run, below 1.00 leans pass. It counts plays called, not how far they went — Pass-to-Run Yard Ratio does the yardage version, and the two can disagree when one phase is far more productive per play. Neither direction is better on its own. Team plays here are carries plus pass attempts, so this is the same split as % Rushing and % Passing expressed as a ratio. It is undefined if a team never attempts a pass.'},
   p2r:{title:'Pass-to-Run Yard Ratio',summary:'How many passing yards the offense gained for each rushing yard.',
     detail:'2.0 means two passing yards for every rushing yard; 1.0 means equal yardage. Higher indicates more passing yardage, not necessarily a better offense. This describes yardage balance, not the ratio of pass calls to run calls. The ratio is undefined when rushing yards are zero.'},
-  foot:{title:'FOOT · Résumé and efficiency composite',summary:'One ordering that reads a season through both of the things this site measures separately: what a team achieved, and how strong it has been.',
-    detail:`This is the site’s answer to men’s basketball’s NET, which blends a results component with adjusted efficiency. FOOT blends the two equivalents here — Strength of Record and SRS — and nothing else. #1 is best, out of ${(DATA.footMethod?.ranked_teams??0)} FBS teams. The two legs are combined as normal scores of each team’s <em>rank</em> in that leg, not of the underlying numbers, because SOR’s own quantity is a probability whose median across the field is 1.000: averaged on its own scale it would hand the whole ordering to SRS while appearing to weigh both. The weights are an even split. That is not a tuned figure — the NCAA has never published NET’s internal weights, so there is nothing to copy, and an invented number would be worse than an even one. FOOT is a summary of a finished season, not a forecast or an official ranking, and it carries both of its legs’ caveats.`},
-  quad:{title:'Résumé quadrants',summary:'Which games a team actually won, sorted by how good the opponent was and where it was played.',
-    detail:`Every game is placed in one of four tiers by the opponent’s FOOT rank, with the bar set lower for a road game than a home one — beating the 40th-best team away is worth more than beating them at home. On this season’s ${(DATA.quadMethod?.field??0)}-team field a Quad 1 game means a top ${(DATA.quadMethod?.cut_points?.H?.q1_max??'—')} opponent at home, top ${(DATA.quadMethod?.cut_points?.N?.q1_max??'—')} at a neutral site, or top ${(DATA.quadMethod?.cut_points?.A?.q1_max??'—')} on the road. The boundaries are basketball’s own, scaled to this field by the same proportions. Games against the synthetic FCS buckets get their own row rather than being hidden: those buckets have no FOOT rank, and their displayed 0–12 records are a presentation convention rather than played games. The four tiers and that row always add back up to the published record, which is the check that every game was counted once. Quad 1A is the top slice of Quad 1 — a top ${(DATA.quadMethod?.elite_cut_points?.H?.q1a_max??'—')} opponent at home, top ${(DATA.quadMethod?.elite_cut_points?.N?.q1a_max??'—')} at a neutral site, top ${(DATA.quadMethod?.elite_cut_points?.A?.q1a_max??'—')} on the road — and it separates the genuinely elite win from the ordinary Quad 1 one. It is reported beside the tiers and never added into them, so the record still reconciles. Two caveats: these are rare, and only fourteen teams in the country managed a Quad 1A win in 2027, so a 0–0 means scarce opportunity rather than missing data; and unlike the four quadrants, the 1A split is a media and bracketology convention rather than an official NCAA definition, which defines only Quadrants 1 to 4. Two honest limits. A twelve-game season offers far fewer high-tier chances than basketball’s thirty-one — most teams see one or two Quad 1 games all year, and many see none, so an empty row means no opportunities rather than no data. And the tiers are keyed on a rating that itself contains a results term, exactly as the NCAA’s are; it is a single pass rather than a circular one, but it is worth knowing.`},
+  foot:{title:'FOOT · Team rating',summary:'FOOT weighs opponent-adjusted scoring strength (SRS) and wins above the playoff bubble (WAPB) equally.',
+    detail:'We put both measures on the same scale using this season’s FBS teams. Larger gaps between teams carry more weight. Zero is the FBS average, and higher is better. The highest rating earns the #1 rank. SOR is shown separately.'},
+  quad:{title:'Résumé quadrants',summary:'Each game is grouped by the opponent’s FOOT rank and where the game was played.',
+    detail:DATA.quadMethod?.cut_points
+      ? `In ${DATA.season}, Quad 1 covers the top ${DATA.quadMethod.cut_points.H.q1_max} opponents at home, top ${DATA.quadMethod.cut_points.N.q1_max} at a neutral site and top ${DATA.quadMethod.cut_points.A.q1_max} on the road. Quad 1A highlights the toughest of those games, against the top ${DATA.quadMethod.elite_cut_points.H.q1a_max}, ${DATA.quadMethod.elite_cut_points.N.q1a_max} and ${DATA.quadMethod.elite_cut_points.A.q1a_max} respectively. It counts within Quad 1. A 0–0 means no games in that tier. Non-FBS opponents have no FOOT rank and appear separately.`
+      : 'Quadrants become available when the season has FOOT rankings.'},
   av:{title:'Approximate Value · AV',summary:'A dynasty adaptation of Approximate Value: team performance creates points pools, then individual players receive shares based on production and participation.',
     detail:'A team or position-group pool is not an individual player’s AV. Quarterbacks include an efficiency adjustment; specialist values can be negative. Drive-rate baselines use the three dynasty teams, and defensive pools stay marked est. because the drive count is estimated. Only the players the source screens actually identify get their own row: the quarterback room, the kicker and the punter. Per-player rows for linemen, backs, receivers and defenders are not listed at all, because splitting a position pool needs Games Started and NCAA 26 reports games played and snaps only.'}
 };
@@ -155,7 +157,16 @@ function setView(next,notify=false){
   view=views.includes(next)?next:'dynasty';
   [...$('#tabs').children].forEach(b=>{b.classList.toggle('on',b.dataset.v===view);b.setAttribute('aria-current',b.dataset.v===view?'page':'false');});
   views.forEach(v=>$('#v-'+v).classList.toggle('hide',v!==view));
-  render();if(notify)onView(view);
+  render();
+  if(notify){
+    // A sticky tab can be selected halfway down a long page. Keep the schedule key in view.
+    if(view==='sched' && !$('#bubble-note').hidden){
+      const top=$('#bubble-note').getBoundingClientRect().top;
+      const bottom=$('#tabs').getBoundingClientRect().bottom;
+      if(top<bottom)window.scrollBy(0,top-bottom-12);
+    }
+    onView(view);
+  }
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setView(b.dataset.v,true);});
 
@@ -226,7 +237,7 @@ function renderLead(){
       const nums=P.map(p=>({p,v:val(p,m.key).v})).filter(o=>typeof o.v==='number');
       if(nums.length){nums.sort((a,b)=>m.higherBetter?b.v-a.v:a.v-b.v);best=nums[0].p;}
     }
-    const tr=el('tr',{role:'row'},[el('td',{role:'rowheader'},measureLabel(m.key,m.name))]);
+    const tr=el('tr',{role:'row','data-group':m.group},[el('td',{role:'rowheader'},measureLabel(m.key,m.name))]);
     P.forEach(p=>{
       const s=val(p,m.key), isB=best===p;
       tr.append(el('td',{role:'cell',class:isB?'best':null,'data-team':FULL[p].replace(' Michigan','')},[
@@ -367,7 +378,7 @@ function renderRadar(){
 const QUADLABEL={Q1:'Quad 1',Q1A:'Quad 1A',Q2:'Quad 2',Q3:'Quad 3',Q4:'Quad 4',NF:'Non-FBS'};
 /* Q1A is a slice of Q1, not a tier, so it rides in the summary next to Q1 and is
    never added to it. The badge on a game shows the finer label where it applies. */
-const QUADORDER=['Q1','Q1A','Q2','Q3','Q4','NF'];
+const QUADORDER=['Q1A','Q1','Q2','Q3','Q4','NF'];
 function quadSummary(p){
   const parts=QUADORDER.map(q=>{
     const cell=val(p,q==='NF'?'qnf':q.toLowerCase());
@@ -384,6 +395,7 @@ function quadSummary(p){
 }
 function renderSched(){
   const host=$('#scheds'); host.innerHTML='';
+  $('#bubble-note').hidden=!P.some(p=>val(p,'wapb').v!=null);
   P.forEach(p=>{
     const c=el('div',{class:'card'});
     c.append(el('div',{class:'accent',style:`background:${col(p)}`}));
@@ -414,7 +426,7 @@ function renderSched(){
       ]);
       if(g.wapb!=null){
         line.append(el('div',{class:'wapb-game'},[
-          el('span',{},['Bubble ',el('b',{},fmt(g.bubbleWinProb,'pct'))]),
+          el('span',{},['Bubble win % ',el('b',{},fmt(g.bubbleWinProb,'pct'))]),
           el('span',{},['Game ',el('b',{class:g.w?'gain':'drop'},fmt(g.wapb,'signed3'))]),
           el('span',{},['Total ',el('b',{},fmt(g.wapbTotal,'signed3'))])
         ]));
@@ -434,7 +446,7 @@ function renderSched(){
 /* ---------- national ---------- */
 const NATCOLS=[['t','Team','text'],['w','W','int'],['l','L','int'],['pf','PF','int'],
   ['pa','PA','int'],['mov','MOV','num1'],['sos','SOS','signed2'],['sor','SOR','rank'],['wapb','WAPB','signed2'],
-  ['footrank','FOOT','rank'],['srs','SRS','num2'],
+  ['foot','FOOT','signed3'],['srs','SRS','num2'],
   ['elo','Elo','num0'],['bt','Bradley-Terry','num0'],['g2','Glicko-2','num0']];
 let natSort='srs', natDesc=true, natQ='';
 function renderNational(){
@@ -471,6 +483,8 @@ function renderNational(){
         tr.append(el('td',{},[
           who?el('span',{class:'dot',style:`background:${col(who)}`}):null,
           r.t, r.syn?el('span',{class:'rk'},'synthetic'):null]));
+      } else if(k==='foot' && r.footrank!=null){
+        tr.append(el('td',{},[fmt(r.foot,f),el('span',{class:'rk'},fmt(r.footrank,'rank'))]));
       } else tr.append(el('td',{},fmt(r[k],f)));
     });
     body.append(tr);
@@ -478,7 +492,7 @@ function renderNational(){
   t.append(body);
   $('#natcount').textContent=`${rows.length} shown`;
 
-  const opts=Object.keys(DATA.nationalLeaders).map(k=>byKey[k]).filter(Boolean);
+  const opts=META.filter(m=>DATA.nationalLeaders[m.key]);
   if(opts.length){
     if(!DATA.nationalLeaders[natStat])natStat=opts[0].key;
     buildPick($('#natpick'),natStat,opts,v=>{natStat=v;renderNatTop();});
@@ -499,7 +513,7 @@ function renderNatTop(){
   list.forEach((r,i)=>{
     const who=P.find(p=>DATA.canon[p]===r.t);
     body.append(el('tr',{class:mine.has(r.t)?'me':null},[
-      el('td',{},String(i+1)),
+      el('td',{},String(r.rank??i+1)),
       el('td',{class:'lft',style:who?`color:${textCol(who)}`:null,title:r.note||null},[
         who?el('span',{class:'dot',style:`background:${col(who)}`}):null,r.t]),
       el('td',{},fmt(r.v,m.fmt))]));

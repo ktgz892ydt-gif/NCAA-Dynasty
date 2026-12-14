@@ -1,39 +1,8 @@
-"""FOOT rating and resume quadrants.
+"""FOOT combines equal parts standardized SRS and Wins Above Playoff Bubble.
 
-FOOT is this site's answer to men's basketball's NET: one ordering that reads a
-team's season through both of the things the site already measures separately.
-NET blends a results component with adjusted efficiency, so FOOT blends the two
-equivalents here - Strength of Record and SRS - and nothing else.
-
-Two deliberate choices are worth stating.
-
-The legs are combined as normal scores of their *ranks*, not as their raw
-values. SOR's underlying quantity is a probability that saturates: its median
-across the field is 1.000 in both published seasons, because almost every team
-is overwhelmingly likely to match a 7-win benchmark. Averaging that against a
-points-scale rating would hand the whole ordering to the rating leg while
-appearing to weigh both. Ranking first, then mapping rank to a normal score,
-puts the two legs on one scale that no season's distribution can distort.
-
-The weights are 0.5 and 0.5. That is not a tuned figure and is not presented as
-one; it is the only split that asserts nothing. The NCAA has never published
-NET's internal weights, so there is no external figure to copy, and inventing
-one here would be the sort of unsupported number the rest of this repository
-goes out of its way to avoid.
-
-Quadrants then sort every game by who the opponent was and where it was played,
-using the opponent's FOOT rank. This is circular in exactly the way the NCAA's
-own scheme is circular - quadrants are keyed on a rating that itself contains a
-results term - but it is a single pass, not an iteration, so the result is well
-defined. Both seasons' quadrant records reconcile to the published win-loss
-record exactly, which is the check that the assignment is right.
-
-Games against the synthetic FCS buckets get their own bucket rather than being
-dropped. The buckets carry no FOOT rank, and their displayed 0-12 records are a
-legacy presentation convention rather than twelve played games, so they cannot
-be ranked honestly. Hiding those games instead would be worse: 2026 has 122 of
-them against 2027's 28, so a silent exclusion would leave 2026's quadrant
-records failing to sum to twelve for most of the field.
+Each season supplies its own FBS population. Synthetic opponents contribute to
+the input measures but have no FOOT score. Assign quadrants once using the
+resulting ranks and each game's location.
 """
 import math
 import statistics
@@ -49,7 +18,7 @@ NET_1A = {'H': 15, 'N': 25, 'A': 40}
 NET_FIELD = 353
 BUCKETS = ('Q1', 'Q2', 'Q3', 'Q4', 'NF')
 FOOT_KEYS = ('foot', 'q1', 'q1a', 'q2', 'q3', 'q4', 'qnf')
-WEIGHTS = {'sor': 0.5, 'srs': 0.5}
+WEIGHTS = {'srs': 0.5, 'wapb': 0.5}
 
 
 def cut_points(field):
@@ -72,11 +41,16 @@ def is_elite(opponent_rank, site, elite):
     return opponent_rank is not None and opponent_rank <= elite[site]
 
 
-def normal_score(rank, field):
-    """Van der Waerden score for a rank: #1 scores highest, symmetric about 0."""
-    if not 1 <= rank <= field:
-        raise ValueError('Rank outside the field.')
-    return statistics.NormalDist().inv_cdf((field - rank + 0.5) / field)
+def standardize(values, name):
+    """Use the population standard deviation across the same FBS field for both inputs."""
+    if any(v is None or not math.isfinite(v) for v in values.values()):
+        raise ValueError(f'FOOT requires finite {name} values for every FBS team.')
+    mean = statistics.mean(values.values())
+    sd = statistics.pstdev(values.values(), mu=mean)
+    if not sd:
+        raise ValueError(f'FOOT requires variation in {name}.')
+    return ({t: (v - mean) / sd for t, v in values.items()},
+            {'mean': mean, 'population_sd': sd})
 
 
 def bucket(opponent_rank, site, cuts):
@@ -109,17 +83,11 @@ def update_foot(data, source):
     if str(data['season']) != str(source['season']):
         raise ValueError('SRS input season does not match the site.')
 
-    sor_rank = {r['t']: r.get('sor') for r in data['ratings'] if not r['syn']}
-    if any(v is None for v in sor_rank.values()):
-        raise ValueError('FOOT requires a Strength of Record rank for every ranked team.')
-    missing = [t for t in eligible if t not in source['ratings']]
-    if missing:
-        raise ValueError('Full-precision SRS is missing for: ' + ', '.join(missing))
-
-    srs_rank = competition_ranks({t: source['ratings'][t] for t in eligible}, eligible)
-    score = {t: math.fsum((WEIGHTS['sor'] * normal_score(sor_rank[t], field),
-                           WEIGHTS['srs'] * normal_score(srs_rank[t], field)))
-             for t in eligible}
+    srs = {t: source['ratings'].get(t) for t in eligible}
+    wapb = {r['t']: r.get('wapb') for r in data['ratings'] if not r['syn']}
+    srs_z, srs_stats = standardize(srs, 'SRS')
+    wapb_z, wapb_stats = standardize(wapb, 'WAPB')
+    score = {t: WEIGHTS['srs'] * srs_z[t] + WEIGHTS['wapb'] * wapb_z[t] for t in eligible}
     rank = competition_ranks(score, eligible)
     cuts = cut_points(field)
     elite = elite_cut_points(field)
@@ -174,7 +142,7 @@ def update_foot(data, source):
         cells = data['values'][short]
         if full not in records:
             continue
-        cells['foot'] = {'v': rank[full], 'rank': rank[full], 'of': field}
+        cells['foot'] = {'v': score[full], 'rank': rank[full], 'of': field}
         for key, b in (('q1', 'Q1'), ('q2', 'Q2'), ('q3', 'Q3'), ('q4', 'Q4'), ('qnf', 'NF')):
             cells[key] = {'v': shown(full)[b], 'rank': None, 'of': None}
         cells['q1a'] = {'v': elite_shown(full), 'rank': None, 'of': None}
@@ -199,20 +167,14 @@ def update_foot(data, source):
             raise ValueError('Schedule Quad 1A disagrees with the scoreboard: ' + short)
 
     ordered = sorted(eligible, key=lambda t: (rank[t], t))
-    data['nationalLeaders']['foot'] = [{'t': t, 'v': rank[t]} for t in ordered[:10]]
+    data['nationalLeaders']['foot'] = [{'t': t, 'v': score[t], 'rank': rank[t]} for t in ordered[:10]]
 
     data['footMethod'] = {
-        'method': 'Equal-weight composite of Strength of Record and SRS, combined as '
-                  'normal scores of each leg\'s rank',
-        'legs': {'sor': 'Estimated Strength of Record rank', 'srs': 'Full-precision SRS rank'},
+        'method': 'Equal-weight mean of within-season SRS and WAPB z-scores',
+        'legs': {'srs': 'Full-precision SRS', 'wapb': 'Wins Above Playoff Bubble'},
         'weights': dict(WEIGHTS),
-        'transform': 'Van der Waerden normal score of rank: inverse normal of '
-                     '(field - rank + 0.5) / field',
-        'rank_transform_reason': 'SOR is a probability whose median across the field is 1.000; '
-                                 'blending it on its own scale would let SRS decide the order '
-                                 'while appearing to weigh both legs.',
-        'weight_basis': 'Equal weights assert nothing. NET\'s own weights are unpublished, so '
-                        'there is no external figure to copy and none is invented here.',
+        'transform': 'Subtract the FBS mean and divide by the FBS population standard deviation',
+        'standardization': {'srs': srs_stats, 'wapb': wapb_stats},
         'ranked_teams': field,
         'ties': 'Competition ranks; scores compared rounded to 12 decimals.',
         'source': source.get('source_path', 'full-precision SRS and DATA.scoreboard'),
