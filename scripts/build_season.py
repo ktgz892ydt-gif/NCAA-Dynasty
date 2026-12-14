@@ -6,6 +6,7 @@ from season_io import ROOT, read, season_dir, serialized, atomic_write, generate
 from calculations.national import calculate
 from update_sos import update_sos, scoreboard_hash
 from update_sor import update_sor
+from update_wapb import update_wapb
 from update_efficiency import update_efficiency
 from update_foot import update_foot, FOOT_KEYS
 from update_leaders import apply as update_leaders
@@ -140,6 +141,7 @@ def build(season, root=ROOT):
                 raise ValueError('Invalid national statistical leaders input.')
         d['nationalLeaders'].update(national)
         d['nationalStatCoverage']=read(inp/'national-stat-coverage.json')
+    update_wapb(d,source)
     sources=[read(p) for p in sorted((folder/'leaders').glob('*.json'))]
     for s in sources:
         d['playerLeaders'].setdefault(s['category'],{'columns':s['columns'],'sortedBy':s['sortedBy'],'rows':[]})
@@ -154,7 +156,7 @@ def build(season, root=ROOT):
     if not legacy and (inp/'av-notes.json').exists():d['avNotes']=read(inp/'av-notes.json')
     if legacy:reconcile(d,read(inp/'verified-corrections.json'))
     else:
-        for m in d['statMeta']:m['hide']=m['key'] in ['srs','sos','sor','mov']
+        for m in d['statMeta']:m['hide']=m['key'] in ['srs','sos','sor','wapb','mov']
     d['missingRows']=[{'group':m['group'],'name':m['name']} for m in d['statMeta'] if not m.get('hide') and all(d['values'][t].get(m['key'],{}).get('v') is None for t in d['teams'])]
     d.update(schemaVersion=1,metadata=meta,summaries=read(folder/'summaries.json'),teamConfig=teams,
              sourceChecksums=input_digest(folder,root))

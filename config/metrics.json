@@ -66,6 +66,15 @@
     "hide": true
   },
   {
+    "key": "wapb",
+    "name": "WAPB",
+    "group": "Results",
+    "fmt": "signed2",
+    "higherBetter": true,
+    "pick": "WAPB · Wins Above Playoff Bubble",
+    "hide": true
+  },
+  {
     "group": "Results",
     "name": "SRS",
     "key": "srs",

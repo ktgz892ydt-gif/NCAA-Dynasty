@@ -13,24 +13,26 @@ from season_io import ROOT, read, atomic_write, generated_gap, season_dir, valid
 from update_foot import FOOT_KEYS
 
 
-def without_foot(data):
-    """Strip the FOOT layer so the fixture keeps comparing what it always compared.
+def baseline_fields(data):
+    """Strip the FOOT and WAPB additions so the fixture keeps comparing what it always compared.
 
     The fixture is an independent record of the site as it stood before the
     multi-season migration. Regenerating it to include this repository's own
     newer output would quietly retire the only check that nothing older moved,
-    so the additions are removed here instead. FOOT has its own tests.
+    so the additions are removed here instead. Both have dedicated tests.
     """
     data=copy.deepcopy(data)
-    data['statMeta']=[m for m in data['statMeta'] if m['key'] not in FOOT_KEYS]
+    added=(*FOOT_KEYS,'wapb')
+    data['statMeta']=[m for m in data['statMeta'] if m['key'] not in added]
     for cells in data['values'].values():
-        for key in FOOT_KEYS:cells.pop(key,None)
+        for key in added:cells.pop(key,None)
     for row in data['ratings']:
-        for key in ('foot','footrank','quads','q1a'):row.pop(key,None)
+        for key in ('foot','footrank','quads','q1a','wapb','wapbRank'):row.pop(key,None)
     for games in data['schedules'].values():
         for game in games:
-            for key in ('oppFoot','quad','q1a'):game.pop(key,None)
+            for key in ('oppFoot','quad','q1a','bubbleWinProb','wapb','wapbTotal'):game.pop(key,None)
     data['nationalLeaders'].pop('foot',None)
+    data['nationalLeaders'].pop('wapb',None)
     return data
 
 
@@ -53,7 +55,7 @@ class MultiSeasonTests(unittest.TestCase):
         return folder
 
     def test_2026_matches_independent_baseline(self):
-        baseline=read(ROOT/'tests/fixtures/2026-baseline.json');generated=without_foot(build('2026'))
+        baseline=read(ROOT/'tests/fixtures/2026-baseline.json');generated=baseline_fields(build('2026'))
         self.assertEqual({k:generated[k] for k in baseline},baseline)
 
     def test_new_season_starts_empty_and_unpublished(self):
@@ -73,6 +75,8 @@ class MultiSeasonTests(unittest.TestCase):
         data=build('2027',self.root);validate_output(data)
         self.assertEqual(data['values']['W. Michigan']['record']['v'],'2-0')
         self.assertIsNone(data['values']['W. Michigan']['sor']['v'])
+        self.assertIsNone(data['values']['W. Michigan']['wapb']['v'])
+        self.assertIn('unavailable',data['wapbMethod'])
         self.assertIsNone(data['values']['W. Michigan']['av_team_off']['v'])
         (folder/'season.json').write_text('corrupted generated output')
         self.assertEqual(build('2027',self.root),data)

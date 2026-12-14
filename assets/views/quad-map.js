@@ -27,6 +27,7 @@ function metrics(){
   for(const [id,label,lower,unit] of [
     ['adjd','Adjusted defense',true],['adjo','Adjusted offense'],['mov','Scoring margin / game'],
     ['sos','Strength of schedule'],['srs','SRS'],['sor','Strength of record rank',true,'rank'],
+    ['wapb','WAPB · Wins Above Playoff Bubble'],
     ['footrank','FOOT rank',true,'rank'],['elo','Elo'],['bt','Bradley–Terry'],['g2','Glicko-2']
   ]) add(id,label,r=>r[id],lower,unit);
   return all;
@@ -37,6 +38,7 @@ function split(values,method){
   return values.length%2 ? sorted[mid] : (sorted[mid-1]+sorted[mid])/2;
 }
 function format(m,v){
+  if(m.id==='wapb')return (v>0?'+':'')+v.toFixed(2);
   if(m.unit==='rank')return '#'+Number(v.toFixed(1));
   return v.toFixed(1)+m.unit;
 }

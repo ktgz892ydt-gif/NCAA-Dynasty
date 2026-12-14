@@ -16,7 +16,7 @@ const SVNS="http://www.w3.org/2000/svg";
 const sv=(t,a={})=>{const e=document.createElementNS(SVNS,t);for(const k in a)if(a[k]!=null)e.setAttribute(k,a[k]);return e;};
 
 const P=DATA.teams, FULL=DATA.full, META=DATA.statMeta;
-/* SOS, SOR, SRS and MOV head every summary card, so the stat table skips them.
+/* SOS, SOR, WAPB, SRS and MOV head every summary card, so the stat table skips them.
    They stay in META for the head-to-head picker and the national tables. */
 const TABLE=META.filter(m=>!m.hide);
 const byKey={}; META.forEach(m=>byKey[m.key]=m);
@@ -32,7 +32,7 @@ function fmt(v,f){
   if(f==='num0')return Math.round(v).toLocaleString();
   if(f==='num1')return (Math.round(v*10)/10).toFixed(1);
   if(f==='num2')return v.toFixed(2);
-  if(f==='signed2')return (v>0?'+':'')+v.toFixed(2);
+  if(f==='signed2'||f==='signed3')return (v>0?'+':'')+v.toFixed(f==='signed3'?3:2);
   if(f==='num3')return v.toFixed(3);
   if(f==='clock'){const s=Math.round(v);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);
     return `${h}:${String(m).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;}
@@ -52,6 +52,9 @@ const EXPLANATIONS={
     detail:`This is the average SRS of the opponents on the schedule, counting each game equally. +5 means the opponents averaged five points stronger than an average team; −5 means five points weaker. Higher means a tougher schedule. Repeat opponents count each time they are played. FCS opponents use their synthetic bucket’s calculated SRS. National ranks compare ${DATA.ratings.filter(r=>!r.syn).length} FBS teams. SOS measures opponent strength; home-field adjustments are handled separately in SRS.`},
   sor:{title:'SOR · Strength of Record',summary:'How difficult would it be for a typical Top 25 team to match or exceed your win total against your schedule?',
     detail:`This is our estimated national résumé rank: #1 is strongest, out of ${(DATA.sorMethod?.ranked_teams??0)} FBS teams. Everyone is compared with the same reference team, rated ${(DATA.sorMethod?.benchmark_srs?.toFixed(2)??'unavailable')} SRS points—the average of this season’s top 25 FBS teams by SRS. We estimate its chance in each game using opponent strength and home, away or neutral location, then its chance of matching or exceeding your wins. A smaller chance earns a better rank. All played games count, including repeat opponents and FCS opponents using their synthetic ratings. Your scoring margins are not directly rewarded, but the SRS inputs reflect season scoring margins. This assumes independent games and uses a model fitted to this season’s results; it is a retrospective estimate, not an official ranking or a forecast.`},
+  wapb:{title:'WAPB · Wins Above Playoff Bubble',
+    summary:'How many more or fewer games did this team win than a playoff bubble team would expect to win on the same schedule?',
+    detail:'We use the average strength of the teams ranked 10th through 14th in SRS this season. Each opponent and game location affects the benchmark. A +0.65 means the team finished 0.65 wins above expectations. On Schedules, Bubble shows the benchmark team’s chance of winning, Game shows the impact of that result, and Total tracks WAPB through that week using season ratings. A positive total does not guarantee a playoff spot.'},
   mov:{title:'MOV · Margin of Victory',summary:'Your average scoring margin across every game, including losses.',
     detail:'An MOV of +10 means the team scored ten more points than its opponents per game on average. Negative values mean it was outscored. Higher is better; MOV does not adjust for opponent strength.'},
   adjo:{title:'AdjO \u00b7 Adjusted Offense',summary:'Points a team would be expected to score per game against an average defence, on a neutral field.',
@@ -188,10 +191,10 @@ function renderCards(){
     c.append(el('div',{class:'wr'},fmt(val(p,'winpct').v,'pct')+' win rate'));
     const metrics=el('div',{class:'card-metrics'});
     [['pyth','num1','Pythagorean'],['sos','signed2','SOS'],
-     ['srs','signed2','SRS'],['sor','rank','SOR'],['mov','num1','MOV'],
+     ['srs','signed2','SRS'],['sor','rank','SOR'],['wapb','signed2','WAPB'],['mov','num1','MOV'],
      ['adjo','num1','AdjO'],['adjd','num1','AdjD']].forEach(([l,f,short])=>{
       const s=val(p,l);
-      metrics.append(el('div',{class:'mini'},[
+      metrics.append(el('div',{class:'mini','data-metric':l},[
         el('span',{},measureLabel(l,short)),
         el('b',{},[fmt(s.v,f), s.rank&&l!=='sor'?el('span',{class:'rk'},`${ord(s.rank)} nat`):null])
       ]));
@@ -276,7 +279,7 @@ function renderH2H(){
   else{
     const W=Math.max(260,host.clientWidth),H=rows.length*58+16,padL=64,padR=110;
     const s=sv('svg',{viewBox:`0 0 ${W} ${H}`,width:'100%',height:H});
-    const lo=Math.min(0,...rows.map(o=>o.v)), hi=Math.max(...rows.map(o=>o.v));
+    const lo=Math.min(0,...rows.map(o=>o.v)), hi=Math.max(0,...rows.map(o=>o.v));
     const span=(hi-lo)||1, zero=padL+(0-lo)/span*(W-padL-padR);
     const lead=[...rows].sort((a,b)=>m.higherBetter===false?a.v-b.v:b.v-a.v)[0].p;
     rows.forEach((o,i)=>{
@@ -388,7 +391,16 @@ function renderSched(){
     c.append(el('div',{class:'wr'},`${fmt(val(p,'record').v,'record')}  ·  `+
       `${fmt(val(p,'pts').v,'int')} scored / ${fmt(val(p,'ptsa').v,'int')} allowed`));
     const summary=quadSummary(p); if(summary)c.append(summary);
-    (DATA.schedules[p]||[]).forEach(g=>{
+    const games=DATA.schedules[p]||[];
+    const wapb=val(p,'wapb').v;
+    if(wapb!=null){
+      const expected=games.filter(g=>g.w).length-wapb;
+      c.append(el('div',{class:'wapb-head'},[
+        measureLabel('wapb','WAPB'),el('b',{},fmt(wapb,'signed2')),
+        el('span',{},`Bubble · ${fmt(expected,'num2')} wins`)
+      ]));
+    }
+    games.forEach(g=>{
       const site=g.site==='H'?'vs':(g.site==='A'?'@':'n');
       const q=g.q1a?'Q1A':(g.quad||null);
       const line=el('div',{class:'gm'},[
@@ -400,6 +412,13 @@ function renderSched(){
         q?el('span',{class:'qd q'+q.toLowerCase()},q==='NF'?'FCS':q):el('span',{}),
         el('span',{class:'sc'},`${g.pf}–${g.pa}`+(g.ot?' OT':''))
       ]);
+      if(g.wapb!=null){
+        line.append(el('div',{class:'wapb-game'},[
+          el('span',{},['Bubble ',el('b',{},fmt(g.bubbleWinProb,'pct'))]),
+          el('span',{},['Game ',el('b',{class:g.w?'gain':'drop'},fmt(g.wapb,'signed3'))]),
+          el('span',{},['Total ',el('b',{},fmt(g.wapbTotal,'signed3'))])
+        ]));
+      }
       const bits=[g.oppRec?`${g.oppRec}`:null,
         g.oppSrs!=null?`SRS ${g.oppSrs>0?'+':''}${g.oppSrs}`:null,
         g.oppFoot!=null?`FOOT #${g.oppFoot}`:null,
@@ -414,7 +433,7 @@ function renderSched(){
 
 /* ---------- national ---------- */
 const NATCOLS=[['t','Team','text'],['w','W','int'],['l','L','int'],['pf','PF','int'],
-  ['pa','PA','int'],['mov','MOV','num1'],['sos','SOS','signed2'],['sor','SOR','rank'],
+  ['pa','PA','int'],['mov','MOV','num1'],['sos','SOS','signed2'],['sor','SOR','rank'],['wapb','WAPB','signed2'],
   ['footrank','FOOT','rank'],['srs','SRS','num2'],
   ['elo','Elo','num0'],['bt','Bradley-Terry','num0'],['g2','Glicko-2','num0']];
 let natSort='srs', natDesc=true, natQ='';

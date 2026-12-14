@@ -147,7 +147,7 @@ def reconcile(d, source):
     # repeat them. They stay in DATA, in the national tables and in the
     # head-to-head measure picker.
     for meta in d['statMeta']:
-        if meta['key'] in ['sos', 'sor', 'srs', 'mov']:
+        if meta['key'] in ['sos', 'sor', 'wapb', 'srs', 'mov']:
             meta['hide'] = True
         else:
             meta.pop('hide', None)

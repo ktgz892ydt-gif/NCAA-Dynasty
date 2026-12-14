@@ -6,7 +6,7 @@ function table(host,headers,rows,caption){
  const head=document.createElement('thead'),tr=document.createElement('tr');headers.forEach(x=>tr.append(cell('th',x)));head.append(tr);t.append(head);
  const body=document.createElement('tbody');rows.forEach(row=>{const tr=document.createElement('tr');row.forEach(x=>tr.append(cell('td',x)));body.append(tr);});t.append(body);sc.append(t);host.append(sc);
 }
-const format=(v,m)=>v==null?'—':m?.fmt==='pct'?(100*v).toFixed(1)+'%':m?.fmt==='rank'?'#'+v:typeof v==='number'?(Number.isInteger(v)?String(v):v.toFixed(2)):String(v);
+const format=(v,m)=>v==null?'—':m?.key==='wapb'?(v>0?'+':'')+v.toFixed(2):m?.fmt==='pct'?(100*v).toFixed(1)+'%':m?.fmt==='rank'?'#'+v:typeof v==='number'?(Number.isInteger(v)?String(v):v.toFixed(2)):String(v);
 export function renderHistory(host,seasons){
  host.replaceChildren();host.append(cell('h2','Dynasty history'));
  host.append(cell('p',`${seasons.length} published season${seasons.length===1?'':'s'}. Statistics follow each season’s recorded coverage. Ratings describe standing within that season; they are not a prediction across years.`));
@@ -17,7 +17,8 @@ export function renderHistory(host,seasons){
  const details=document.createElement('div');host.append(details);
  function draw(){
   details.replaceChildren();const id=teamSelect.value, entries=seasons.flatMap(d=>{const t=d.teamConfig.find(t=>t.id===id);return t?[{d,t,v:d.values[t.short]}]:[];});
-  table(details,['Season','Record','Conference champion','Bowl','Final CFP','SRS','SOR','AdjO','AdjD'],entries.map(({d,v})=>[d.season,...['record','confchamp','bowl','cfp','srs','sor','adjo','adjd'].map(k=>format(v[k]?.v,d.statMeta.find(m=>m.key===k)))]),'Program seasons');
+  table(details,['Season','Record','Conference champion','Bowl','Final CFP','SRS','SOR','WAPB','AdjO','AdjD'],entries.map(({d,v})=>[d.season,...['record','confchamp','bowl','cfp','srs','sor','wapb','adjo','adjd'].map(k=>format(v[k]?.v,d.statMeta.find(m=>m.key===k)))]),'Program seasons');
+  details.append(cell('p','WAPB measures wins above the playoff bubble. Each season uses the average strength of teams ranked 10th through 14th in SRS, adjusted for the opponents and game locations on each schedule.'));
   for(const {d} of entries)details.append(cell('p',`${d.season}: ${d.metadata.coverage.statistics} ${d.metadata.coverage.results}`));
   const comparison=document.createElement('div');comparison.className='history-controls';details.append(comparison);
   const selectors=['First season','Second season'].map(label=>{const l=cell('label',label),s=document.createElement('select');entries.forEach(({d})=>{const o=cell('option',d.season);o.value=d.season;s.append(o);});l.append(s);comparison.append(l);return s;});
