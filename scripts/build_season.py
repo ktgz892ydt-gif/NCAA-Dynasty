@@ -7,11 +7,18 @@ from calculations.national import calculate
 from update_sos import update_sos, scoreboard_hash
 from update_sor import update_sor
 from update_efficiency import update_efficiency
+from update_foot import update_foot, FOOT_KEYS
 from update_leaders import apply as update_leaders
 from reconcile_2026 import reconcile
 
 
 def blank():return {'v':None,'rank':None,'of':None}
+
+
+def foot_unavailable(d,why):
+    for t in d['teams']:
+        for k in FOOT_KEYS:d['values'][t][k]=blank()
+    d['footMethod']={'unavailable':why};d['quadMethod']={'unavailable':why}
 
 
 def new_dataset(meta, teams, metrics, stats, games):
@@ -117,6 +124,13 @@ def build(season, root=ROOT):
                 if meta['status']=='finalized':raise
                 d['sorMethod']={'ranked_teams':len(eligible),'benchmark_srs':None,'unavailable':'Insufficient results for a stable probability fit.'}
         update_efficiency(d)
+        # FOOT is built on the SOR rank, so it is available exactly when SOR is.
+        if len(eligible)>=25 and not d['sorMethod'].get('unavailable'):
+            try:update_foot(d,source)
+            except ValueError:
+                if meta['status']=='finalized':raise
+                foot_unavailable(d,'Strength of Record ranks were not usable.')
+        else:foot_unavailable(d,'Needs the 25-team Strength of Record benchmark.')
         d['teams']=allshort
     if not legacy and (inp/'national-leaders.json').exists():
         national=read(inp/'national-leaders.json')

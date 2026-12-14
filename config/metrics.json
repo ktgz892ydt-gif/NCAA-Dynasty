@@ -100,6 +100,62 @@
     "pick": "AdjD · Adjusted Defense"
   },
   {
+    "group": "Résumé",
+    "name": "FOOT",
+    "key": "foot",
+    "fmt": "rank",
+    "higherBetter": false,
+    "pick": "FOOT · Résumé and efficiency composite"
+  },
+  {
+    "group": "Résumé",
+    "name": "Quad 1 Record",
+    "key": "q1",
+    "fmt": "record",
+    "higherBetter": null,
+    "pick": "Q1 · Record against Quad 1 opponents"
+  },
+  {
+    "group": "Résumé",
+    "name": "Quad 2 Record",
+    "key": "q2",
+    "fmt": "record",
+    "higherBetter": null,
+    "pick": "Q2 · Record against Quad 2 opponents"
+  },
+  {
+    "group": "Résumé",
+    "name": "Quad 3 Record",
+    "key": "q3",
+    "fmt": "record",
+    "higherBetter": null,
+    "pick": "Q3 · Record against Quad 3 opponents"
+  },
+  {
+    "group": "Résumé",
+    "name": "Quad 4 Record",
+    "key": "q4",
+    "fmt": "record",
+    "higherBetter": null,
+    "pick": "Q4 · Record against Quad 4 opponents"
+  },
+  {
+    "group": "Résumé",
+    "name": "Non-FBS Record",
+    "key": "qnf",
+    "fmt": "record",
+    "higherBetter": null,
+    "pick": "Non-FBS · Record against synthetic FCS buckets"
+  },
+  {
+    "group": "Résumé",
+    "name": "Quad 1 Opportunities",
+    "key": "q1opp",
+    "fmt": "int",
+    "higherBetter": null,
+    "pick": "Q1 Chances · Quad 1 games played"
+  },
+  {
     "group": "Core Efficiency",
     "name": "Points Scored",
     "key": "pts",

@@ -85,7 +85,7 @@ td:first-child,th:first-child{text-align:left;white-space:normal}
 .h2{font-size:15px;font-weight:700;margin:0 0 2px}
 .note{color:var(--muted);font-size:12.5px;margin:0 0 14px}
 .sched{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.gm{display:grid;grid-template-columns:26px 20px 1fr auto;gap:8px;align-items:center;
+.gm{display:grid;grid-template-columns:26px 20px 1fr auto auto;gap:8px;align-items:center;
   padding:7px 0;border-top:1px solid var(--grid);font-size:13.5px}
 .gm .wk{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
 .gm .st{font-weight:700;font-size:12px}
@@ -178,7 +178,7 @@ body.dialog-open{overflow:hidden}
   .row select,.row input[type=search]{width:100%;font-size:16px;min-width:0!important}
   .scroll th:first-child,.scroll td:first-child{min-width:110px;max-width:150px}
   .scroll thead th:first-child{z-index:3}
-  .gm{grid-template-columns:30px 18px minmax(0,1fr) auto;gap:6px;min-height:44px}
+  .gm{grid-template-columns:30px 18px minmax(0,1fr) auto auto;gap:6px;min-height:44px}
   .gm .op{white-space:normal;overflow:visible}
   .legend{gap:10px;font-size:12px}
   #bars svg,#radar svg{display:block;max-width:100%;height:auto}
@@ -240,3 +240,21 @@ body.dialog-open{overflow:hidden}
 .cmp-arrow{color:var(--axis);margin:0 5px}
 .cmp-b{font-weight:700}
 .cmp-foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--grid)}
+
+/* ---------- resume quadrants ---------- */
+/* Quad 1 is the only tier that carries much signal on a twelve-game schedule,
+   so it is the only one given colour; the rest stay quiet on purpose. */
+.qd{font-size:10px;font-weight:700;letter-spacing:.04em;padding:2px 5px;border-radius:5px;
+  border:1px solid var(--grid);color:var(--muted);background:var(--plane);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.qd.qq1{color:var(--s3-text);border-color:var(--s3-text);background:var(--s3-soft)}
+.qd.qq2{color:var(--ink2);border-color:var(--axis)}
+.qd.qnf{font-style:italic}
+.qsum{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:-4px 0 12px;
+  font-size:12px;color:var(--ink2)}
+.qsum .qrec{font-variant-numeric:tabular-nums;margin-right:3px}
+.qsum .qsep{color:var(--axis)}
+@media (max-width:640px){
+  .qd{font-size:9.5px;padding:2px 4px}
+  .qsum{margin:-2px 0 10px}
+}

@@ -67,10 +67,15 @@ const EXPLANATIONS={
     detail:'The name is inherited from the dynasty workbook, but the measure compares the offense with itself rather than with the defense. 1.00 is an even split of play calls; above 1.00 leans run, below 1.00 leans pass. It counts plays called, not how far they went — Pass-to-Run Yard Ratio does the yardage version, and the two can disagree when one phase is far more productive per play. Neither direction is better on its own. Team plays here are carries plus pass attempts, so this is the same split as % Rushing and % Passing expressed as a ratio. It is undefined if a team never attempts a pass.'},
   p2r:{title:'Pass-to-Run Yard Ratio',summary:'How many passing yards the offense gained for each rushing yard.',
     detail:'2.0 means two passing yards for every rushing yard; 1.0 means equal yardage. Higher indicates more passing yardage, not necessarily a better offense. This describes yardage balance, not the ratio of pass calls to run calls. The ratio is undefined when rushing yards are zero.'},
+  foot:{title:'FOOT · Résumé and efficiency composite',summary:'One ordering that reads a season through both of the things this site measures separately: what a team achieved, and how strong it has been.',
+    detail:`This is the site’s answer to men’s basketball’s NET, which blends a results component with adjusted efficiency. FOOT blends the two equivalents here — Strength of Record and SRS — and nothing else. #1 is best, out of ${(DATA.footMethod?.ranked_teams??0)} FBS teams. The two legs are combined as normal scores of each team’s <em>rank</em> in that leg, not of the underlying numbers, because SOR’s own quantity is a probability whose median across the field is 1.000: averaged on its own scale it would hand the whole ordering to SRS while appearing to weigh both. The weights are an even split. That is not a tuned figure — the NCAA has never published NET’s internal weights, so there is nothing to copy, and an invented number would be worse than an even one. FOOT is a summary of a finished season, not a forecast or an official ranking, and it carries both of its legs’ caveats.`},
+  quad:{title:'Résumé quadrants',summary:'Which games a team actually won, sorted by how good the opponent was and where it was played.',
+    detail:`Every game is placed in one of four tiers by the opponent’s FOOT rank, with the bar set lower for a road game than a home one — beating the 40th-best team away is worth more than beating them at home. On this season’s ${(DATA.quadMethod?.field??0)}-team field a Quad 1 game means a top ${(DATA.quadMethod?.cut_points?.H?.q1_max??'—')} opponent at home, top ${(DATA.quadMethod?.cut_points?.N?.q1_max??'—')} at a neutral site, or top ${(DATA.quadMethod?.cut_points?.A?.q1_max??'—')} on the road. The boundaries are basketball’s own, scaled to this field by the same proportions. Games against the synthetic FCS buckets get their own row rather than being hidden: those buckets have no FOOT rank, and their displayed 0–12 records are a presentation convention rather than played games. The four tiers and that row always add back up to the published record, which is the check that every game was counted once. Two honest limits. A twelve-game season offers far fewer high-tier chances than basketball’s thirty-one — most teams see one or two Quad 1 games all year, and many see none, which is why the number of chances is shown next to the record. And the tiers are keyed on a rating that itself contains a results term, exactly as the NCAA’s are; it is a single pass rather than a circular one, but it is worth knowing.`},
   av:{title:'Approximate Value · AV',summary:'A dynasty adaptation of Approximate Value: team performance creates points pools, then individual players receive shares based on production and participation.',
     detail:'A team or position-group pool is not an individual player’s AV. Quarterbacks include an efficiency adjustment; specialist values can be negative. Drive-rate baselines use the three dynasty teams, and defensive pools stay marked est. because the drive count is estimated. Only the players the source screens actually identify get their own row: the quarterback room, the kicker and the punter. Per-player rows for linemen, backs, receivers and defenders are not listed at all, because splitting a position pool needs Games Started and NCAA 26 reports games played and snaps only.'}
 };
-const helpKey=key=>key.startsWith('av_')?'av':key;
+const QUADKEYS=new Set(['q1','q2','q3','q4','qnf','q1opp']);
+const helpKey=key=>key.startsWith('av_')?'av':QUADKEYS.has(key)?'quad':key==='footrank'?'foot':key;
 const dialog=$('#measure-dialog');
 let helpOpener=null;
 function showExplanation(title,summary,detail){
@@ -87,11 +92,11 @@ function leagueComparison(key){
   return '';
 }
 function explain(key){
-  const info=EXPLANATIONS[key];if(!info)return;
+  const info=EXPLANATIONS[helpKey(key)];if(!info)return;
   showExplanation(info.title,info.summary,info.detail+leagueComparison(key));
 }
 function measureLabel(key,label){
-  if(!EXPLANATIONS[key])return label;
+  if(!EXPLANATIONS[helpKey(key)])return label;
   const button=el('button',{class:'measure-help',type:'button','aria-haspopup':'dialog',
     'aria-controls':'measure-dialog','aria-label':`Explain ${label}`},label);
   button.onclick=()=>explain(key);return button;
@@ -223,7 +228,8 @@ function renderLead(){
       tr.append(el('td',{role:'cell',class:isB?'best':null,'data-team':FULL[p].replace(' Michigan','')},[
         isB?el('span',{class:'dot',style:`background:${col(p)}`}):null,
         isB?el('span',{class:'best-value',style:`color:${textCol(p)}`},fmt(s.v,m.fmt)):fmt(s.v,m.fmt),
-        s.rank&&m.key!=='sor'?el('span',{class:'rk'},`${ord(s.rank)}${s.of?' / '+s.of:''}`):null,
+        m.fmt==='rank'?(s.v!=null&&s.of?el('span',{class:'rk'},`of ${s.of}`):null)
+          :(s.rank?el('span',{class:'rk'},`${ord(s.rank)}${s.of?' / '+s.of:''}`):null),
         coverageNote(m,p,s)
       ]));
     });
@@ -252,7 +258,7 @@ function renderH2H(){
   if(!numeric.some(m=>m.key===h2hStat))h2hStat=numeric[0].key;
   buildPick($('#h2hpick'),h2hStat,numeric,v=>{h2hStat=v;renderH2H();});
   const m=byKey[h2hStat];
-  $('#h2h-help').hidden=!EXPLANATIONS[h2hStat];
+  $('#h2h-help').hidden=!EXPLANATIONS[helpKey(h2hStat)];
   $('#h2h-help').onclick=()=>explain(h2hStat);
   $('#h2h-title').textContent=`${m.group} — ${m.name}`;
   $('#h2h-note').textContent=`${m.higherBetter===false?'Lower is better.':m.higherBetter?'Higher is better.':'Neutral measure.'}`;
@@ -351,6 +357,25 @@ function renderRadar(){
 }
 
 /* ---------- schedules ---------- */
+/* Quadrants come from the build: every game carries the bucket it was counted
+   in, so the badges here and the Q1-Q4 rows in the stat table are the same
+   numbers read twice. scripts/test_foot.py checks they agree. */
+const QUADLABEL={Q1:'Quad 1',Q2:'Quad 2',Q3:'Quad 3',Q4:'Quad 4',NF:'Non-FBS'};
+const QUADORDER=['Q1','Q2','Q3','Q4','NF'];
+function quadSummary(p){
+  const parts=QUADORDER.map(q=>{
+    const cell=val(p,q==='NF'?'qnf':q.toLowerCase());
+    return (cell&&cell.v)?{q,rec:cell.v}:null;
+  }).filter(x=>x&&x.rec!=='0-0');
+  if(!parts.length)return null;
+  const line=el('div',{class:'qsum'});
+  parts.forEach((x,i)=>{
+    if(i)line.append(el('span',{class:'qsep'},'·'));
+    line.append(el('span',{class:'qd q'+x.q.toLowerCase()},x.q==='NF'?'FCS':x.q));
+    line.append(el('span',{class:'qrec'},x.rec));
+  });
+  return line;
+}
 function renderSched(){
   const host=$('#scheds'); host.innerHTML='';
   P.forEach(p=>{
@@ -359,17 +384,25 @@ function renderSched(){
     c.append(el('div',{class:'who'},[el('span',{class:'nm'},FULL[p])]));
     c.append(el('div',{class:'wr'},`${fmt(val(p,'record').v,'record')}  ·  `+
       `${fmt(val(p,'pts').v,'int')} scored / ${fmt(val(p,'ptsa').v,'int')} allowed`));
+    const summary=quadSummary(p); if(summary)c.append(summary);
     (DATA.schedules[p]||[]).forEach(g=>{
       const site=g.site==='H'?'vs':(g.site==='A'?'@':'n');
+      const q=g.quad||null;
       const line=el('div',{class:'gm'},[
         el('span',{class:'wk'},'Wk '+g.wk),
         el('span',{class:'st '+(g.w?'W':'L')},g.w?'W':'L'),
         el('span',{class:'op'},[
           el('span',{style:'color:var(--muted)'},site+' '),
           g.opp, g.oppRec?el('span',{class:'rk'},`(${g.oppRec})`):null]),
+        q?el('span',{class:'qd q'+q.toLowerCase()},q==='NF'?'FCS':q):el('span',{}),
         el('span',{class:'sc'},`${g.pf}–${g.pa}`+(g.ot?' OT':''))
       ]);
-      line.title = g.oppSrs!=null ? `${g.opp}: ${g.oppRec}, SRS ${g.oppSrs>0?'+':''}${g.oppSrs}` : g.opp;
+      const bits=[g.oppRec?`${g.oppRec}`:null,
+        g.oppSrs!=null?`SRS ${g.oppSrs>0?'+':''}${g.oppSrs}`:null,
+        g.oppFoot!=null?`FOOT #${g.oppFoot}`:null,
+        q?`${QUADLABEL[q]}${q==='NF'?'':' '+(g.site==='H'?'at home':g.site==='A'?'on the road':'at a neutral site')}`:null
+      ].filter(Boolean);
+      line.title=`${g.opp}${bits.length?': '+bits.join(', '):''}`;
       c.append(line);
     });
     host.append(c);
@@ -378,7 +411,8 @@ function renderSched(){
 
 /* ---------- national ---------- */
 const NATCOLS=[['t','Team','text'],['w','W','int'],['l','L','int'],['pf','PF','int'],
-  ['pa','PA','int'],['mov','MOV','num1'],['sos','SOS','signed2'],['sor','SOR','rank'],['srs','SRS','num2'],
+  ['pa','PA','int'],['mov','MOV','num1'],['sos','SOS','signed2'],['sor','SOR','rank'],
+  ['footrank','FOOT','rank'],['srs','SRS','num2'],
   ['elo','Elo','num0'],['bt','Bradley-Terry','num0'],['g2','Glicko-2','num0']];
 let natSort='srs', natDesc=true, natQ='';
 function renderNational(){
@@ -392,9 +426,9 @@ function renderNational(){
   NATCOLS.forEach(([k,lab])=>{
     const th=el('th',{'aria-sort':natSort===k?(natDesc?'descending':'ascending'):'none'});
     const sort=el('button',{class:'sort-button',type:'button','aria-label':`Sort by ${lab}`},
-      EXPLANATIONS[k]?(natSort===k?(natDesc?'▾':'▴'):'↕'):lab+(natSort===k?(natDesc?' ▾':' ▴'):''));
+      EXPLANATIONS[helpKey(k)]?(natSort===k?(natDesc?'▾':'▴'):'↕'):lab+(natSort===k?(natDesc?' ▾':' ▴'):''));
     sort.onclick=()=>{if(natSort===k)natDesc=!natDesc;else{natSort=k;natDesc=k!=='sor';}renderNational();};
-    th.append(el('span',{class:'sort-help'},[EXPLANATIONS[k]?measureLabel(k,lab):null,sort]));
+    th.append(el('span',{class:'sort-help'},[EXPLANATIONS[helpKey(k)]?measureLabel(k,lab):null,sort]));
     head.append(th);
   });
   t.append(el('thead',{},head));

@@ -333,3 +333,48 @@ SOR ranks all 138 FBS teams by how unlikely a shared reference team would be to 
 All games count, including repeat opponents and synthetic FCS opponents. Actual played game counts handle 11-game schedules. Winless teams receive probability 1; tied probabilities share competition ranks (comparison rounded to 12 decimal places). Tied games are rejected pending a policy. Winning margins do not directly score résumé points, but final-season SRS inputs do reflect margins. The model assumes independent games and constant team strength.
 
 The current in-sample Brier score is 0.16237; leaving each week out when fitting the slope gives 0.16273, versus 0.25 for a 50% baseline. These are fit diagnostics only: final-season SRS still includes every game, so this is **not independent forecast validation**. No historical seasons are available to assess predictive calibration. SOR is our retrospective estimate, not an official ranking. Exact parameters, probabilities and ranks for every eligible team are stored in `DATA.sorMethod` for reproducibility. Rebuild SOR after changing the scoreboard, SRS source or home-field parameter; stale source checks are reused from the SOS builder.
+
+## FOOT and résumé quadrants
+
+FOOT is this site's analogue of men's basketball's NET, and quadrants are the part of NET actually worth having. `scripts/update_foot.py` builds both in one pass; `DATA.footMethod` and `DATA.quadMethod` carry the parameters.
+
+### The rating
+
+FOOT is an equal-weight composite of the two verdicts the site already reaches separately: Strength of Record (what a team achieved) and SRS (how strong it has been). #1 is best, out of 138 FBS teams. The five synthetic FCS buckets supply opponent context but receive no FOOT rank.
+
+The legs are combined as van der Waerden normal scores of each team's **rank** in that leg — `Φ⁻¹((138 − rank + 0.5) / 138)` — rather than of the underlying values. This is not cosmetic. SOR's own quantity is a probability that saturates badly: its median across the field is 1.000 in both published seasons, because nearly every team is overwhelmingly likely to match a top-25 benchmark's win total. Averaged on its own scale against a points-denominated rating, it would contribute almost nothing while appearing to carry half the weight. Ranking first removes the problem and makes the two seasons comparable regardless of how either leg's distribution shifts.
+
+The weights are 0.5 and 0.5. That is not tuned and is not offered as tuned. The NCAA has never published NET's internal weights, so there is no external figure to copy, and a fitted weight would need a validation set this dynasty does not have. An even split is the only choice that asserts nothing.
+
+FOOT reorders the field meaningfully against both of its parents — in 2027 TCU is SOR #1 and SRS #12, and lands at FOOT #3 — but it is a summary of a finished season, not a forecast and not an official ranking. It inherits every caveat of both legs.
+
+### Quadrants
+
+Each game is placed in one of four tiers by the opponent's FOOT rank, with the bar set lower on the road than at home. The boundaries are basketball's own, scaled proportionally from a 353-team field to 138:
+
+| Opponent FOOT rank | Home | Neutral | Away |
+| --- | --- | --- | --- |
+| Quad 1 | 1–12 | 1–20 | 1–29 |
+| Quad 2 | 13–29 | 21–39 | 30–53 |
+| Quad 3 | 30–63 | 40–78 | 54–94 |
+| Quad 4 | 64–138 | 79–138 | 95–138 |
+
+Holding the *fractions* fixed rather than the absolute ranks is what keeps two seasons comparable if the size of the rated field ever changes.
+
+**The identity.** Quad 1 + Quad 2 + Quad 3 + Quad 4 + non-FBS wins and losses equal the published record, for every ranked team, in both seasons. `update_foot.py` raises rather than publish a season where that fails, and `scripts/test_foot.py` checks it independently. Almost any assignment bug — a dropped game, a site read from the wrong side, an off-by-one at a boundary — breaks that sum, which is why it is the check the rest of the scheme is built on. The per-game `quad` on each dynasty schedule is cross-checked against the scoreboard-derived records in the same pass, so the badges on the Schedules tab and the Q1–Q4 rows in the stat table cannot drift apart.
+
+**Non-FBS games get a visible row, not a silent exclusion.** The synthetic buckets carry no FOOT rank, and their displayed 0–12 records are a presentation convention rather than twelve played games (see `legacy-0-12` in the season source notes), so they cannot be tiered honestly. Hiding those games would be worse than labelling them: 2026 contains 122 of them touching 120 of 138 teams, against 2027's 28 touching 28, so a silent drop would leave most of the 2026 field with quadrant records that do not add up to twelve. This is the one place quadrants are strictly better behaved than RPI, which has no way to report the same games without distorting its opponent-record terms.
+
+### Two limits worth stating
+
+**Quad 1 is sparse, and that is the finding rather than a flaw.** A basketball team plays about thirty-one games and sees roughly ten Quad 1 opponents. Here the mean is 1.75 (2026) and 1.80 (2027), the median is one and two, and 37 and 31 teams respectively get no Quad 1 game at all. The tiers are deliberately not widened to fill the row: any wider boundary would be a number invented here rather than inherited, and most FBS teams genuinely never play an elite opponent. Quad 1 *opportunities* are published next to the record so an empty row reads as no chances rather than no data.
+
+The resulting distribution is lopsided by design — in 2027, Quad 1 and Quad 2 are 15% and 14% of all team-games while Quad 4 is 43%.
+
+**The scheme is circular, in the same way the NCAA's is.** Quadrants are keyed on a FOOT rank that itself contains a results term, so a team's tier depends in part on results. It is a single pass, not an iteration, so the assignment is well defined and reproducible — but it is not an independent measurement of schedule quality, and it should not be read as one. SOS remains the site's opponent-strength measure.
+
+### Rebuilding
+
+FOOT runs after SOR in `scripts/build_season.py` and is available exactly when SOR is: a season with fewer than 25 ranked teams, or one where the SOR fit fails, gets `unavailable` in both method blocks and blank cells rather than a partial rating. Rebuild after any change to the scoreboard, the SRS source or the home-field parameter.
+
+One cross-version note. FOOT's own arithmetic cannot drift the way the efficiency solve could — its only float sum has two terms, so there is nothing for a compensated sum to compensate, and substituting CPython 3.12's `sum()` changes nothing. What it does depend on is `statistics.NormalDist().inv_cdf`. If a future CPython changes that approximation, every tier boundary moves at once and nothing else in the suite would notice, so `test_foot.py` pins the normal scores the published seasons were built with.
