@@ -316,8 +316,18 @@ body.dialog-open{overflow:hidden}
 .map-controls,.map-options{font-size:14px;color:var(--ink2)}
 .map-options{align-items:center;justify-content:space-between;margin:12px 0 16px}
 .map-options input{vertical-align:middle;width:18px;height:18px}
-#map-chart{font-size:13px;font-weight:600;color:var(--ink2);text-align:center}
-.map-viewport{overflow:auto;max-width:100%;margin:6px 0}
+#map-chart{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;
+  font-size:13px;font-weight:600;color:var(--ink2);text-align:center}
+.map-axis{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;
+  gap:3px 12px;line-height:1.4;font-size:12px;font-weight:500}
+.map-axis strong{color:var(--ink);font-size:14px}
+.map-axis strong::before{display:inline-block;background:var(--grid);font-size:11px;
+  border-radius:4px;line-height:19px;inline-size:19px;margin-inline-end:7px;vertical-align:middle}
+.map-axis-y{writing-mode:vertical-rl;transform:rotate(180deg);margin-right:4px}
+.map-axis-y strong::before{content:'Y'}
+.map-axis-x{grid-column:2;margin-top:4px}
+.map-axis-x strong::before{content:'X'}
+.map-viewport{overflow:auto;min-width:0}
 .map-viewport>svg{display:block;cursor:crosshair;max-width:none}
 .map-viewport [data-school]{cursor:pointer}
 .map-viewport [data-school]{filter:drop-shadow(0 0 1px #fff)}

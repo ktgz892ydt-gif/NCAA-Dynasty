@@ -153,16 +153,39 @@ export function createQuadMap(root,data,previous={},signal){
     const xs=points.map(p=>p.a),ys=points.map(p=>p.b);
     const midX=split(xs,method.value),midY=split(ys,method.value);
     const label=method.value==='mean'?'Average':'Median';
-    const width=Math.max(245,chart.clientWidth),small=width<550;
+    const small=chart.clientWidth<550;
     const factor=Number(zoom.value),height=small?400:540;
-    const w=width*factor,h=height*factor;
+    const left=small?44:58,top=18;
+    // Keep the axis labels outside the scrolling area at every zoom level.
+    function axisTitle(axis,metric,value,flip){
+      const title=document.createElement('div');
+      title.className='map-axis map-axis-'+axis;
+      const name=document.createElement('strong');
+      name.textContent=metric.name;
+      const detail=document.createElement('span');
+      const position=axis==='y'?'at the top':'to the right';
+      detail.textContent=label.toLowerCase()+' '+format(metric,value)+' · '+(flip?'lower':'higher')+' '+position;
+      title.append(name,' ',detail);
+      return title;
+    }
+    const yTitle=axisTitle('y',my,midY,flipY),xTitle=axisTitle('x',mx,midX,flipX);
+    yTitle.style.height=(height-top-36)+'px';
+    yTitle.style.marginTop=top+'px';
+    if(small)xTitle.style.gridColumn='1 / -1';
+    else{
+      xTitle.style.marginLeft=left+'px';
+      xTitle.style.marginRight='13px';
+    }
     const viewport=document.createElement('div');
     viewport.className='map-viewport';
     viewport.style.height=height+'px';
     viewport.tabIndex=0;
     viewport.setAttribute('aria-label','Quad map. Scroll to explore when zoomed.');
     viewport.setAttribute('role','region');
-    const left=small?44:58,right=w-13,top=18,bottom=h-36;
+    chart.append(yTitle,viewport,xTitle);
+    const w=viewport.clientWidth*factor,h=height*factor;
+    if(!w)return;
+    const right=w-13,bottom=h-36;
     function scale(values,start,end,reverse){
       const lo=Math.min(...values),hi=Math.max(...values);
       const pad=(hi-lo)*.055||1;
@@ -172,8 +195,8 @@ export function createQuadMap(root,data,previous={},signal){
       };
     }
     const horizontal=scale(xs,left,right,flipX),vertical=scale(ys,bottom,top,flipY);
-    const axisTitle=(m,flip)=>m.name+' · '+label.toLowerCase()+' '+format(m,m===mx?midX:midY)+' · '+(flip?'lower':'higher')+' '+(m===mx?'to the right':'at the top');
-    const canvas=svg('svg',{viewBox:'0 0 '+w+' '+h,width:w,height:h,role:'img','aria-label':points.length+' teams. '+axisTitle(mx,flipX)+'. '+axisTitle(my,flipY)});
+    const canvas=svg('svg',{viewBox:'0 0 '+w+' '+h,width:w,height:h,role:'img',
+      'aria-label':points.length+' teams. X axis, '+xTitle.textContent+'. Y axis, '+yTitle.textContent});
     const add=(tag,attrs,text)=>canvas.append(svg(tag,attrs,text));
     const cx=horizontal(midX),cy=vertical(midY);
     add('rect',{x:left,y:top,width:right-left,height:bottom-top,fill:'var(--plane)',stroke:'var(--grid)'});
@@ -253,11 +276,6 @@ export function createQuadMap(root,data,previous={},signal){
       selectPoint(closest?.name||'');
     };
     viewport.append(canvas);
-    for(const element of [axisTitle(my,flipY),viewport,axisTitle(mx,flipX)]){
-      if(typeof element==='string'){
-        const title=document.createElement('div');title.textContent=element;chart.append(title);
-      }else chart.append(element);
-    }
     viewport.scrollLeft=(viewport.scrollWidth-viewport.clientWidth)/2;
     viewport.scrollTop=(viewport.scrollHeight-viewport.clientHeight)/2;
     selectPoint(points.some(p=>p.name===highlight)?highlight:'',true);
