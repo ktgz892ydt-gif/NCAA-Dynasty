@@ -43,6 +43,30 @@ function format(m,v){
   if(m.unit==='rank')return '#'+Number(v.toFixed(1));
   return v.toFixed(1)+m.unit;
 }
+// Pick one step for the entire axis. Use multiples of five whenever the
+// range supports them, then whole units for small measures like FOOT.
+function axisScale(metric,values,start,end,reverse,intervals){
+  const lo=Math.min(...values),hi=Math.max(...values),span=hi-lo;
+  const minimum=span>=10?5:1;
+  const target=Math.max(minimum,span/(metric.unit==='rank'?6:intervals));
+  const unit=10**Math.floor(Math.log10(target));
+  const steps=[1,2,2.5,5,10].map(n=>n*unit).filter(n=>n%minimum===0);
+  const step=steps.reduce((a,b)=>Math.abs(a-target)<=Math.abs(b-target)?a:b);
+  const first=Math.floor(lo/step)*step,last=Math.ceil(hi/step)*step;
+  const pad=span*.055||step;
+  const low=Math.min(lo-pad,first),high=Math.max(hi+pad,last);
+  const ticks=[];
+  for(let v=first;v<=last;v+=step){
+    if(metric.unit==='%'&&(v<0||v>100))continue;
+    if(metric.unit==='rank'&&(v<1||v>metric.values.size))continue;
+    ticks.push(v);
+  }
+  const position=v=>{
+    const fraction=(v-low)/(high-low);
+    return start+(end-start)*(reverse?1-fraction:fraction);
+  };
+  return {position,ticks};
+}
 function svg(tag,attrs,text){
   const node=document.createElementNS('http://www.w3.org/2000/svg',tag);
   for(const [name,value] of Object.entries(attrs))node.setAttribute(name,value);
@@ -91,9 +115,15 @@ export function createQuadMap(root,data,previous={},signal){
     if(signal.aborted)return;
     available=metrics().filter(m=> {
       m.values=new Map();
+      m.invalid=[];
       for(const row of field){
         const v=m.get(row,stats[row.t]||{});
-        if(Number.isFinite(v))m.values.set(row.t,v);
+        if(!Number.isFinite(v))continue;
+        if(m.unit==='%'&&(v<0||v>100)){
+          m.invalid.push(row.t);
+          continue;
+        }
+        m.values.set(row.t,v);
       }
       return m.values.size>=2;
     });
@@ -147,7 +177,9 @@ export function createQuadMap(root,data,previous={},signal){
     });
     chart.replaceChildren();summary.replaceChildren();readout.replaceChildren();
     team.replaceChildren(new Option('Choose a team',''));
-    status.textContent=[points.length+' of '+field.length+' FBS teams with both measures.',coverageNote].join(' ');
+    const warnings=[mx,my].filter(m=>m.invalid.length).map(m=>
+      m.name+' outside 0–100% for '+m.invalid.join(', ')+'. Omitted from this map.');
+    status.textContent=[points.length+' of '+field.length+' FBS teams with both measures.',coverageNote,...warnings].filter(Boolean).join(' ');
     if(points.length<2){readout.textContent='Choose a different pair of measures to compare more teams.';return;}
     for(const p of [...points].sort((a,b)=>a.name.localeCompare(b.name)))team.add(new Option(p.name,p.name));
     const xs=points.map(p=>p.a),ys=points.map(p=>p.b);
@@ -155,7 +187,7 @@ export function createQuadMap(root,data,previous={},signal){
     const label=method.value==='mean'?'Average':'Median';
     const small=chart.clientWidth<550;
     const factor=Number(zoom.value),height=small?400:540;
-    const left=small?44:58,top=18;
+    const left=small?44:58,top=18,rightMargin=18;
     // Keep the axis labels outside the scrolling area at every zoom level.
     function axisTitle(axis,metric,value,flip){
       const title=document.createElement('div');
@@ -174,7 +206,7 @@ export function createQuadMap(root,data,previous={},signal){
     if(small)xTitle.style.gridColumn='1 / -1';
     else{
       xTitle.style.marginLeft=left+'px';
-      xTitle.style.marginRight='13px';
+      xTitle.style.marginRight=rightMargin+'px';
     }
     const viewport=document.createElement('div');
     viewport.className='map-viewport';
@@ -185,16 +217,11 @@ export function createQuadMap(root,data,previous={},signal){
     chart.append(yTitle,viewport,xTitle);
     const w=viewport.clientWidth*factor,h=height*factor;
     if(!w)return;
-    const right=w-13,bottom=h-36;
-    function scale(values,start,end,reverse){
-      const lo=Math.min(...values),hi=Math.max(...values);
-      const pad=(hi-lo)*.055||1;
-      return v=>{
-        const f=(v-lo+pad)/(hi-lo+2*pad);
-        return start+(end-start)*(reverse?1-f:f);
-      };
-    }
-    const horizontal=scale(xs,left,right,flipX),vertical=scale(ys,bottom,top,flipY);
+    const right=w-rightMargin,bottom=h-36;
+    const intervals=small?3:6;
+    const xScale=axisScale(mx,xs,left,right,flipX,intervals);
+    const yScale=axisScale(my,ys,bottom,top,flipY,intervals);
+    const horizontal=xScale.position,vertical=yScale.position;
     const canvas=svg('svg',{viewBox:'0 0 '+w+' '+h,width:w,height:h,role:'img',
       'aria-label':points.length+' teams. X axis, '+xTitle.textContent+'. Y axis, '+yTitle.textContent});
     const add=(tag,attrs,text)=>canvas.append(svg(tag,attrs,text));
@@ -204,15 +231,12 @@ export function createQuadMap(root,data,previous={},signal){
       add('rect',{x:cx,y:top,width:right-cx,height:cy-top,fill:'#339b71','fill-opacity':.09});
       add('rect',{x:left,y:cy,width:cx-left,height:bottom-cy,fill:'#cf8749','fill-opacity':.07});
     }
-    const tickCount=small?3:6;
-    for(let i=0;i<=tickCount;i++){
-      const f=i/tickCount;
-      for(const [m,arr,scaleFn] of [[mx,xs,horizontal],[my,ys,vertical]]){
-        const lo=Math.min(...arr),hi=Math.max(...arr);
-        if(lo===hi&&i)continue;
-        const value=lo+(hi-lo)*f,v=scaleFn(value),isX=m===mx;
-        const tick=Number(value.toFixed(1))+(m.unit==='%'?'%':'');
-        add('text',{x:isX?Math.min(right-5,v):left-6,y:isX?bottom+19:v+4,
+    for(const [m,scale] of [[mx,xScale],[my,yScale]]){
+      const isX=m===mx;
+      for(const value of scale.ticks){
+        const v=scale.position(value);
+        const tick=String(value)+(m.unit==='%'?'%':'');
+        add('text',{'data-tick':isX?'x':'y',x:isX?v:left-6,y:isX?bottom+19:v+4,
           'text-anchor':isX?'middle':'end',fill:'var(--ink2)','font-size':small?10:12},tick);
       }
     }
