@@ -345,3 +345,22 @@ body.dialog-open{overflow:hidden}
   #map-summary{gap:4px}
   #map-summary button{font-size:12px;padding:6px}
 }
+
+/* Keep the player visible while scrolling through long leaderboards. */
+#leadtbl th{padding-block:0}
+#leadtbl .sort-button{min-height:44px;min-width:34px;white-space:nowrap;color:var(--ink2)}
+#leadtbl .sort-button:hover,#leadtbl th[aria-sort] button{color:var(--ink)}
+#leadtbl th[aria-sort] button{font-weight:750}
+#leadtbl th:not([aria-sort]) button span{opacity:.65}
+#leadtbl :is(td,th):first-child{min-width:0;max-width:none;left:auto;white-space:nowrap}
+#leadtbl td:first-child{position:static;color:var(--ink2)}
+#leadtbl :is(td,th):nth-child(2){position:sticky;left:0;background:var(--surface);z-index:2;box-shadow:1px 0 var(--grid)}
+#leadtbl th:nth-child(2){z-index:4}
+#leadtbl .me td:nth-child(2){background:var(--plane);font-weight:600}
+#leadtbl .unverified{color:var(--ink2);font-style:italic}
+#leadtbl .rk{display:block;margin-left:0}
+@media(max-width:550px){
+  #leadtbl td:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:100px;max-width:116px}
+  #leadtbl td:nth-child(3){white-space:normal;min-width:100px}
+  #leadtbl th:first-child button{white-space:normal;max-width:88px}
+}

@@ -14,6 +14,8 @@ python3 -B scripts/preview.py --port 8765
 
 Choose a year above the existing Dynasty, Head-to-Head, Schedules, National and Leaders navigation. All summaries, ratings, explanations and coverage notes follow that year. Links retain the selected year and section, for example `?season=2026&view=sched`.
 
+On Leaders, select any column heading to sort and select it again to reverse the order. See [player school coverage and review notes](docs/leader-schools.md) for the sources and remaining gaps.
+
 History provides program season records, a two-season comparison when available, recorded rivalry games and a program record book. It loads published seasons only. Player career totals remain unavailable because abbreviated names do not establish identity across seasons.
 
 ## Wins Above Playoff Bubble (WAPB)

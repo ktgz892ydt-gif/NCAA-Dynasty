@@ -6,6 +6,7 @@ arithmetic identities the screen itself prints. Categories with no file keep
 whatever DATA already holds - the single screenful the first pass captured.
 """
 import argparse
+import csv
 import json
 from pathlib import Path
 from season_io import ROOT
@@ -107,6 +108,30 @@ def apply(data, sources):
     complete = {s['category']: bool(s['complete']) for s in sources}
     data['leaderComplete'] = {k: complete.get(k, False) for k in leaders}
     return data
+
+
+def apply_schools(data, path):
+    """Attach reviewed player cards after the recorded stats have been rebuilt."""
+    if not path.exists():
+        return
+    schools = {r['t'] for r in data['ratings'] if not r.get('syn')}
+    with path.open(encoding='utf-8', newline='') as stream:
+        for item in csv.DictReader(stream):
+            category, number = item['category'], int(item['row'])
+            block = data['playerLeaders'][category]
+            if not 1 <= number <= len(block['rows']):
+                raise ValueError(f'{category} row {number} is outside the captured list')
+            row = block['rows'][number - 1]
+            stat = block['sortedBy']
+            # An abbreviated name can appear more than once, even within a category.
+            if (row['name'], row['pos'], stat, str(row['values'][stat])) != (
+                    item['name'], item['pos'], item['stat'], item['value']):
+                raise ValueError(f'Recheck school evidence for {category} row {number}')
+            if row['team'] or item['team'] not in schools or not item['source']:
+                raise ValueError(f'Conflicting or invalid school for {category} row {number}')
+            if item['source'].endswith('.MOV') and not item['frame'].isdigit():
+                raise ValueError(f'Missing frame for {category} row {number}')
+            row['team'] = item['team']
 
 
 def load_sources():

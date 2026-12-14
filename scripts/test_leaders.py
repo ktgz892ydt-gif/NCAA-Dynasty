@@ -1,9 +1,12 @@
 """Checks on the transcribed national player leaderboards."""
 import copy
+import csv
+import tempfile
+from pathlib import Path
 import json
 import unittest
 from season_io import ROOT
-from update_leaders import check_identities, load_sources, apply, derive
+from update_leaders import check_identities, load_sources, apply, apply_schools, derive
 
 
 class LeaderTests(unittest.TestCase):
@@ -49,21 +52,45 @@ class LeaderTests(unittest.TestCase):
         self.assertEqual(self.leaders['KICK RETURN']['rows'][-1]['name'], 'L.Burrell')
         self.assertEqual(self.leaders['PUNT RETURN']['rows'][0]['name'], 'J.Ruffin Jr.')
 
-    def test_teams_come_only_from_the_source_files(self):
-        """No team label may be invented in the site; the screens print no team column."""
-        for category, source in self.sources.items():
-            declared = {(r['name'], r['team']) for r in source['rows'] if r['team']}
-            live = {(r['name'], r['team']) for r in self.leaders[category]['rows'] if r['team']}
-            self.assertEqual(live, declared, category)
-            # a transcribed category should carry only a handful of attributions
-            self.assertLessEqual(len(live), 5, category)
+    def test_teams_come_only_from_recorded_rows_or_reviewed_cards(self):
+        for year in ['2026', '2027']:
+            folder = ROOT / 'data/seasons' / year
+            live = json.loads((folder / 'season.json').read_text())['playerLeaders']
+            raw = {s['category']: s for s in
+                   (json.loads(p.read_text()) for p in (folder / 'leaders').glob('*.json'))}
+            if year == '2026':
+                raw.update(json.loads((folder / 'inputs/retained-leaders.json').read_text()))
+            with (folder / 'inputs/leader-schools.csv').open() as stream:
+                for card in csv.DictReader(stream):
+                    row = raw[card['category']]['rows'][int(card['row']) - 1]
+                    self.assertIsNone(row['team'])
+                    self.assertEqual(row['name'], card['name'])
+                    row['team'] = card['team']
+            for category, block in live.items():
+                self.assertEqual([r['team'] for r in block['rows']],
+                                 [r['team'] for r in raw[category]['rows']])
+            for category in ['PASSING','RUSHING','RECEIVING','KICKING','PUNTING']:
+                self.assertTrue(all(row['team'] for row in live[category]['rows']))
+        self.assertEqual(live['DEFENSE']['rows'][0]['team'], "Hawai'i")
+        self.assertEqual(live['KICK RETURN']['rows'][1]['team'], 'Utah State')
+        self.assertIsNone(live['KICK RETURN']['rows'][2]['team'])
+
+    def test_card_review_rejects_shifted_rows(self):
+        data = copy.deepcopy(self.data)
+        data['playerLeaders']['PASSING']['rows'][0]['team'] = None
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'cards.csv'
+            path.write_text('category,row,name,pos,stat,value,team,source,frame\n'
+                            'PASSING,1,Wrong Player,QB,YARDS,1,LSU,IMG_5208.MOV,12\n')
+            with self.assertRaisesRegex(ValueError, 'Recheck school'):
+                apply_schools(data, path)
 
     def test_the_three_punters_are_identified_by_a_unique_punt_count(self):
         """The complete 138-punter field is what makes the attribution safe."""
         rows = self.leaders['PUNTING']['rows']
         self.assertEqual(len(rows), 138)
         by_team = {r['team']: r for r in rows if r['team']}
-        self.assertEqual(set(by_team), {'Western Michigan', 'Eastern Michigan', 'Central Michigan'})
+        self.assertEqual(len(by_team), 138)
         for team, punts in [('Central Michigan', 36), ('Western Michigan', 26),
                             ('Eastern Michigan', 25)]:
             self.assertEqual(by_team[team]['values']['PUNTS'], punts)

@@ -9,7 +9,7 @@ from update_sor import update_sor
 from update_wapb import update_wapb
 from update_efficiency import update_efficiency
 from update_foot import update_foot, FOOT_KEYS
-from update_leaders import apply as update_leaders
+from update_leaders import apply as update_leaders, apply_schools
 from reconcile_2026 import reconcile
 
 
@@ -147,6 +147,7 @@ def build(season, root=ROOT):
     for s in sources:
         d['playerLeaders'].setdefault(s['category'],{'columns':s['columns'],'sortedBy':s['sortedBy'],'rows':[]})
     update_leaders(d,sources)
+    apply_schools(d,inp/'leader-schools.csv')
     source_by_category={s['category']:s for s in sources}
     d['leaderCoverage']={k:{'recordedRows':len(v['rows']),
         'captureComplete':d['leaderComplete'].get(k,False),

@@ -1,4 +1,4 @@
-import {mountSeason} from './views/season.js';
+import {mountSeason} from './views/season.js?v=20261214-2';
 import {renderHistory} from './views/history.js';
 const $=s=>document.querySelector(s);
 const panel=$('#season-panel'), tabs=$('#season-tabs'), status=$('#load-status'), historyPanel=$('#history-panel');

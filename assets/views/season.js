@@ -1,4 +1,4 @@
-import {createQuadMap} from './quad-map.js';
+import {createQuadMap} from './quad-map.js?v=20261214-2';
 // Each mount owns its DOM and global event subscriptions. Destroy before switching seasons.
 export function mountSeason(root,DATA,initial={},onView=()=>{}){
 const events=new AbortController();
@@ -567,11 +567,12 @@ $('#natsearch').addEventListener('input',e=>{natQ=e.target.value.trim().toLowerC
 
 /* ---------- player leaders ---------- */
 let leadCat=initial.leadCat||null;
+const leaderOrders=new Map();
 function renderLeaders(){
   const L={...(DATA.playerLeaders||{})};
   const tflCategory='TACKLES FOR LOSS';
   if(L.DEFENSE){
-    L[tflCategory]={columns:['GP','TFL','TAK','SACK'],
+    L[tflCategory]={sortedBy:'TFL',columns:['GP','TFL','TAK','SACK'],
       rows:L.DEFENSE.rows.filter(r=>typeof r.values.TFL==='number')
         .slice().sort((a,b)=>b.values.TFL-a.values.TFL||a.name.localeCompare(b.name))};
   }
@@ -592,45 +593,70 @@ function renderLeaders(){
   const whole=(DATA.leaderComplete||{})[leadCat];
   const isTfl=leadCat===tflCategory;
   const scope=DATA.leaderCoverage?.[isTfl?'DEFENSE':leadCat]?.scope||'';
-  note.textContent=(scope?scope+' ':'')+(isTfl
-    ? `Tackles for loss among ${d.rows.length} captured defensive players, sorted by TFL. Captured rank compares only these players, with ties sharing a rank. The video was sorted by total tackles, so players outside that list may have more TFL. This is not a complete national TFL ranking or a team total. Schools are shown only where verified.`
+  const verified=d.rows.filter(r=>r.team).length;
+  const coverage=isTfl
+    ? 'Captured rank uses TFL, with ties sharing a rank. The recording was ordered by total tackles, so players outside this list may have more TFL.'
     : leadCat==='DEFENSE'
-    ? `All ${depth} players from the recorded defense list, sorted by total tackles. TFL means tackles for loss. This list does not include every defender nationally, so it cannot establish complete national TFL rankings or team totals. Schools are shown only where verified.`
-    : `${depth} captured players in ${leadCat}, sorted by ${DATA.leaderCoverage?.[leadCat]?.sortedBy||d.sortedBy||'the recorded measure'}. `+
-      (whole?'The capture reaches the end of the recorded list. ':'The capture covers only part of the recorded list. ')+
-      (DATA.leaderCoverage?.[leadCat]?.nationalComplete?'National coverage is verified. ':'This is not verified as a complete list of every eligible player nationally. ')+
-      'Schools are shown only where verified.');
-  // a derived column is worked out from the printed ones rather than read off the
-  // screen, so it is marked instead of being passed off as a transcription
+    ? 'TFL means tackles for loss. The recorded list covers only part of the national field.'
+    : (whole?'The recording reaches the end of the list. ':'The recording covers part of the list. ')+
+      (DATA.leaderCoverage?.[leadCat]?.nationalComplete?'National coverage is verified.':'National coverage is incomplete or unverified.');
+  note.textContent=[scope,coverage,`Teams verified for ${verified} of ${depth} rows.`,
+    'Select a column to sort. Select it again to reverse the order.'].filter(Boolean).join(' ');
   const derivedCols=new Set(d.derived||[]);
-  if(derivedCols.size)note.textContent+=` ${(d.derived||[]).join(' and ')} are derived from the printed columns, not read off the screen.`;
-  t.append(el('thead',{},el('tr',{},[el('th',{},isTfl?'Captured rank':'#'),el('th',{class:'lft'},'Player'),
-    el('th',{class:'lft'},'Pos'), ...d.columns.map(c=>el('th',
-      derivedCols.has(c)?{class:'calc',title:'Derived from the printed columns, not read from the screen'}:{},
-      c))])));
+  if(derivedCols.size)note.textContent+=` ${d.derived.join(' and ')} are calculated from the recorded stats.`;
+  const rankLabel=isTfl?'Captured rank':'#';
+  const columns=[rankLabel,'Player','Team','Pos',...d.columns];
+  const order=leaderOrders.get(leadCat)||{key:d.sortedBy||rankLabel,desc:!!d.sortedBy};
+  const head=el('tr');
+  for(const key of columns){
+    const active=order.key===key;
+    const text=['Player','Team','Pos'].includes(key);
+    const th=el('th',{scope:'col',class:text?'lft':derivedCols.has(key)?'calc':null,
+      'aria-sort':active?(order.desc?'descending':'ascending'):null});
+    const label=key==='#'?'original rank':key;
+    const button=el('button',{type:'button',class:'sort-button','aria-label':'Sort by '+label},
+      [key,el('span',{'aria-hidden':'true'},active?(order.desc?' ▾':' ▴'):' ↕')]);
+    button.onclick=()=>{
+      leaderOrders.set(leadCat,{key,desc:active?!order.desc:!text&&key!==rankLabel});
+      renderLeaders();
+      t.parentElement.scrollTop=0;
+      t.querySelector('th[aria-sort] button').focus({preventScroll:true});
+    };
+    th.append(button);head.append(th);
+  }
+  t.append(el('thead',{},head));
   // a column that holds any fractional value (half sacks, averages) is shown
   // with one decimal throughout, so the column reads consistently
   const frac={};
   d.columns.forEach(c=>frac[c]=d.rows.some(r=>typeof r.values[c]==='number'&&!Number.isInteger(r.values[c])));
   const num=(v,c)=>v==null?'—':(typeof v==='number'
     ? (frac[c]?v.toFixed(1):v.toLocaleString()) : String(v));
-  // a player whose team we could read, and who plays for one of the three, is
-  // tinted in that coach's colour — the payoff for reading the side panel
   const whoOf=t=>t?P.find(p=>DATA.canon[p]===t||p===t||FULL[p]===t):null;
   const body=el('tbody');
-  let capturedRank=0;
-  d.rows.forEach((r,i)=>{
-    if(!i||r.values.TFL!==d.rows[i-1].values.TFL)capturedRank=i+1;
+  // Compute ranks before sorting so each one stays with its recorded player.
+  let rank=0;
+  const rows=d.rows.map((r,i)=>{
+    if(!isTfl||!i||r.values.TFL!==d.rows[i-1].values.TFL)rank=i+1;
+    const value=order.key===rankLabel?rank:order.key==='Player'?r.name:
+      order.key==='Team'?r.team:order.key==='Pos'?(r.pos==='?'?null:r.pos):r.values[order.key];
+    return {r,rank,value};
+  });
+  rows.sort(({value:a},{value:b})=>{
+    if(a==null||b==null)return Number(a==null)-Number(b==null);
+    const diff=typeof a==='number'?a-b:a.localeCompare(b,'en',{sensitivity:'base'});
+    return order.desc?-diff:diff;
+  });
+  for(const {r,rank} of rows){
     const who=whoOf(r.team);
     body.append(el('tr',{class:who?'me':null},[
-      el('td',{},String(isTfl?capturedRank:i+1)),
+      el('td',{},String(rank)),
       el('td',{class:'lft',style:who?`color:${textCol(who)}`:null},[
         who?el('span',{class:'dot',style:`background:${col(who)}`}):null,
-        r.name, r.estimate?el('span',{class:'rk',title:r.note},'estimated split'):null,
-        r.team?el('span',{class:'rk'},r.team):null]),
-      el('td',{class:'lft'},r.pos||'—'),
+        r.name, r.estimate?el('span',{class:'rk',title:r.note},'estimated split'):null]),
+      el('td',{class:r.team?'lft':'lft unverified'},r.team||'Unverified'),
+      el('td',{class:'lft'},r.pos==='?'?'—':r.pos||'—'),
       ...d.columns.map(c=>el('td',{},num(r.values[c],c)))]));
-  });
+  }
   t.append(body);
 }
 

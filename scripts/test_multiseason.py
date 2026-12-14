@@ -56,6 +56,12 @@ class MultiSeasonTests(unittest.TestCase):
 
     def test_2026_matches_independent_baseline(self):
         baseline=read(ROOT/'tests/fixtures/2026-baseline.json');generated=baseline_fields(build('2026'))
+        # The original fixture predates the card review. Only previously blank
+        # team cells can gain a school. All player rows and stats must still match.
+        for category, block in baseline['playerLeaders'].items():
+            for old, new in zip(block['rows'], generated['playerLeaders'][category]['rows']):
+                if old['team'] is None:
+                    new['team'] = None
         self.assertEqual({k:generated[k] for k in baseline},baseline)
 
     def test_new_season_starts_empty_and_unpublished(self):
