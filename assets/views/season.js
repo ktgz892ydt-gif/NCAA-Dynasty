@@ -446,41 +446,86 @@ const NATCOLS=[['t','Team','text'],['w','W','int'],['l','L','int'],['pf','PF','i
   ['pa','PA','int'],['mov','MOV','num1'],['sos','SOS','signed2'],['sor','SOR','rank'],['wapb','WAPB','signed2'],
   ['foot','FOOT','signed3'],['srs','SRS','num2'],
   ['elo','Elo','num0'],['bt','Bradley-Terry','num0'],['g2','Glicko-2','num0']];
-let natSort='srs', natDesc=true, natQ='';
+const QUADCOLS=[['t','Team','text'],...QUADORDER.map(q=>[q,q==='NF'?'FCS':q,'record']),
+  ['w','W','int'],['l','L','int'],['footrank','FOOT','rank'],['wapb','WAPB','signed2']];
+const fbs=DATA.ratings.filter(r=>!r.syn);
+let natView=initial.natView||'ratings',natQ='';
+const natOrder={ratings:{key:'srs',desc:true},quads:{key:'footrank',desc:false}};
+function nationalValue(row,key){
+  if(key==='Q1A')return row.q1a;
+  return QUADORDER.includes(key)?row.quads?.[key]:row[key];
+}
+function compareRecords(a,b){
+  const [aw,al]=a.split('-').map(Number),[bw,bl]=b.split('-').map(Number);
+  return aw-bw||bl-al;
+}
+$('#nat-views').onclick=e=>{
+  const button=e.target.closest('[data-table]');
+  if(!button||button.dataset.table===natView)return;
+  natView=button.dataset.table;
+  $('#nat-scroll').scrollTo(0,0);
+  renderNational();
+};
 function renderNational(){
+  const quads=natView==='quads',columns=quads?QUADCOLS:NATCOLS;
+  const order=natOrder[natView],{key:natSort,desc:natDesc}=order;
+  for(const button of $('#nat-views').children){
+    const active=button.dataset.table===natView;
+    button.classList.toggle('on',active);
+    button.setAttribute('aria-pressed',String(active));
+  }
+  $('#nat-scroll').setAttribute('aria-label',quads?'National quadrant records':'National ratings');
   const pm=DATA.params;
-  $('#nat-note').textContent =
+  const note=$('#nat-note');
+  note.classList.toggle('has-quads',quads);
+  if(quads){
+    note.replaceChildren(measureLabel('quad','Quadrants'),
+      DATA.quadMethod?.field
+        ? 'Q1 includes Q1A. A 0–0 record means no games. Sort by wins, then fewer losses.'
+        : 'Records will appear when FOOT rankings are available.');
+  }else note.textContent =
     `${DATA.ratings.length} teams from ${DATA.coverage.games} games. SRS is in points and centred so the average team is 0.0. `+
     `Home-field advantage ${(pm.estimated_home_field_advantage?.toFixed(2)??'unavailable')} pts (${pm.home_field_estimation_method||'not yet estimated'}). `+
     `Rows marked “synthetic” represent FCS buckets; these are excluded from FBS rankings.`;
   const t=$('#nattable'); t.innerHTML='';
+  t.classList.toggle('quads',quads);
   const head=el('tr',{});
-  NATCOLS.forEach(([k,lab])=>{
-    const th=el('th',{'aria-sort':natSort===k?(natDesc?'descending':'ascending'):'none'});
+  columns.forEach(([k,lab,f])=>{
+    const th=el('th',{'data-quad':f==='record'?k:null,'aria-sort':natSort===k?(natDesc?'descending':'ascending'):'none'});
     const sort=el('button',{class:'sort-button',type:'button','aria-label':`Sort by ${lab}`},
       EXPLANATIONS[helpKey(k)]?(natSort===k?(natDesc?'▾':'▴'):'↕'):lab+(natSort===k?(natDesc?' ▾':' ▴'):''));
-    sort.onclick=()=>{if(natSort===k)natDesc=!natDesc;else{natSort=k;natDesc=k!=='sor';}renderNational();};
+    sort.onclick=()=>{
+      order.desc=natSort===k?!natDesc:f!=='rank'&&k!=='t';
+      order.key=k;
+      $('#nat-scroll').scrollTop=0;
+      renderNational();
+      $('#nattable th[aria-sort]:not([aria-sort="none"]) .sort-button').focus({preventScroll:true});
+    };
     th.append(el('span',{class:'sort-help'},[EXPLANATIONS[helpKey(k)]?measureLabel(k,lab):null,sort]));
     head.append(th);
   });
   t.append(el('thead',{},head));
   const mine=new Set(P.map(p=>DATA.canon[p]));
-  let rows=DATA.ratings.filter(r=>!natQ||r.t.toLowerCase().includes(natQ));
-  rows=[...rows].sort((a,b)=>{
-    const x=a[natSort],y=b[natSort];
+  const rows=(quads?fbs:DATA.ratings).filter(r=>!natQ||r.t.toLowerCase().includes(natQ));
+  rows.sort((a,b)=>{
+    const x=nationalValue(a,natSort),y=nationalValue(b,natSort);
     if(x==null)return y==null?0:1;
     if(y==null)return -1;
+    if(QUADORDER.includes(natSort))return (natDesc?-1:1)*compareRecords(x,y)||a.t.localeCompare(b.t);
     if(typeof x==='string')return natDesc?y.localeCompare(x):x.localeCompare(y);
     return natDesc?y-x:x-y;});
   const body=el('tbody');
   rows.forEach(r=>{
     const who=P.find(p=>DATA.canon[p]===r.t);
     const tr=el('tr',{class:mine.has(r.t)?'me':null});
-    NATCOLS.forEach(([k,lab,f])=>{
+    columns.forEach(([k,lab,f])=>{
       if(k==='t'){
         tr.append(el('td',{},[
           who?el('span',{class:'dot',style:`background:${col(who)}`}):null,
           r.t, r.syn?el('span',{class:'rk'},'synthetic'):null]));
+      } else if(f==='record'){
+        const record=nationalValue(r,k);
+        tr.append(el('td',{'data-quad':k,class:record==='0-0'?'no-games':null},fmt(record,f)));
       } else if(k==='foot' && r.footrank!=null){
         tr.append(el('td',{},[fmt(r.foot,f),el('span',{class:'rk'},fmt(r.footrank,'rank'))]));
       } else tr.append(el('td',{},fmt(r[k],f)));
@@ -488,7 +533,7 @@ function renderNational(){
     body.append(tr);
   });
   t.append(body);
-  $('#natcount').textContent=`${rows.length} shown`;
+  $('#natcount').textContent=quads?`${rows.length} of ${fbs.length} FBS teams`:`${rows.length} shown`;
 
   const opts=META.filter(m=>DATA.nationalLeaders[m.key]);
   if(opts.length){
@@ -715,7 +760,7 @@ setView(view);
 return {
   setView, render, toggleTheme,
   closeOverlays:()=>{if(dialog.open)dialog.close();hideTT();},
-  state:()=>({view,h2hStat,natStat,leadCat,mapState:quadMap?.state()??initial.mapState,comparePhase:cmpPhase==='done'?'done':'idle'}),
+  state:()=>({view,h2hStat,natStat,natView,leadCat,mapState:quadMap?.state()??initial.mapState,comparePhase:cmpPhase==='done'?'done':'idle'}),
   destroy:()=>{events.abort();cmpClear();cancelAnimationFrame(resizeFrame);if(dialog.open)dialog.close();document.body.classList.remove('dialog-open');root.replaceChildren();}
 };
 }

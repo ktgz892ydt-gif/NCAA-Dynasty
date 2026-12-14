@@ -74,6 +74,29 @@ td:first-child,th:first-child{text-align:left;white-space:normal}
 .rk{color:var(--muted);font-size:11px;margin-left:5px;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .tall{max-height:640px;overflow:auto}
+.national-tools{margin-bottom:10px}
+#nat-views button.on{background:var(--ink);color:var(--plane)}
+#nat-note{color:var(--ink2);line-height:1.5;margin-bottom:8px}
+#nat-note.has-quads{display:flex;align-items:center;gap:12px}
+#nat-note .measure-help{flex:none;font-weight:600}
+@media(max-width:420px){
+  #nat-note.has-quads{display:block}
+  #nat-note .measure-help{display:flex}
+}
+#nattable :is(td,th):first-child{position:sticky;left:0;background:var(--surface);
+  box-shadow:1px 0 var(--grid);min-width:116px;z-index:2}
+#nattable th:first-child{z-index:3}
+#nattable .me td:first-child{background:var(--plane)}
+#nattable.quads .sort-button{min-width:44px;color:var(--ink2)}
+#nattable.quads .sort-help{gap:4px}
+#nattable.quads th[data-quad] .sort-button{font-weight:700}
+#nattable.quads :is(th,td)[data-quad]{text-align:center}
+#nattable.quads .no-games{color:var(--ink2)}
+@media(max-width:640px){
+  #nat-views{width:100%;flex-wrap:nowrap}
+  #nat-views button{flex:auto;padding:6px}
+  #nattable.quads :is(th,td)[data-quad]{padding-inline:5px}
+}
 /* The all-stats table flows down the page rather than scrolling in a box.
    Being a scroll container would pin its sticky header to the box instead of
    the viewport, so it only becomes one at phone width, where the sticky first

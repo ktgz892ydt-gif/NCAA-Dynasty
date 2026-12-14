@@ -74,14 +74,17 @@
 
   <section id="v-national" class="hide">
     <div class="card" style="margin-bottom:14px">
-      <p class="h2">National ratings — every team</p>
-      <p class="note" id="nat-note"></p>
-      <div class="row">
+      <div class="row national-tools">
+        <div class="seg" id="nat-views" role="group" aria-label="National table">
+          <button type="button" data-table="ratings" aria-controls="nattable">Ratings</button>
+          <button type="button" data-table="quads" aria-controls="nattable">Quadrant records</button>
+        </div>
         <input type="search" id="natsearch" aria-label="Filter national teams" placeholder="Filter teams…" style="min-width:200px">
         <span class="lbl" id="natcount"></span>
       </div>
-      <p class="table-hint swipe-hint">Swipe the table sideways for more ratings. Tap an arrow to sort.</p>
-      <div class="scroll tall" role="region" aria-label="National ratings" tabindex="0"><table id="nattable"></table></div>
+      <p class="note" id="nat-note"></p>
+      <p class="table-hint swipe-hint">Swipe for more columns. Tap a heading or sort arrow to sort.</p>
+      <div class="scroll tall" id="nat-scroll" role="region" aria-label="National ratings" tabindex="0"><table id="nattable"></table></div>
     </div>
     <div class="card">
       <p class="h2">National top 10</p>

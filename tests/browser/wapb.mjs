@@ -100,6 +100,47 @@ try{
     await page.locator('#natpick').selectOption('wapb');
     assert.equal(await page.locator('#nattop tbody tr').count(),10);
     assert.equal(await page.locator('#nattop tbody tr').first().locator('td').nth(1).textContent(),leader);
+    await page.getByRole('button',{name:'Quadrant records',exact:true}).click();
+    const data=JSON.parse(await readFile(new URL('../../data/seasons/'+year+'/season.json',import.meta.url),'utf8'));
+    const teams=data.ratings.filter(r=>!r.syn).sort((a,b)=>a.footrank-b.footrank);
+    assert.equal(await records.count(),138);
+    assert.deepEqual(await records.evaluateAll(rs=>rs.map(row=>[...row.cells].slice(0,7).map(c=>c.textContent))),
+      teams.map(r=>[r.t,r.q1a,r.quads.Q1,r.quads.Q2,r.quads.Q3,r.quads.Q4,r.quads.NF]));
+    assert.deepEqual(await page.locator('#nattable th[data-quad] button').evaluateAll(es=>es.map(e=>e.ariaLabel)),
+      ['Q1A','Q1','Q2','Q3','Q4','FCS'].map(label=>'Sort by '+label));
+    for(const width of [1280,390,320]){
+      await page.setViewportSize({width,height:1050});
+      await page.evaluate(()=>window.scrollTo(0,0));
+      const scroll=page.locator('#nat-scroll');
+      await scroll.evaluate(e=>e.scrollTo(0,0));
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      if(process.env.SCREENSHOT_DIR&&year==='2027'){
+        await page.screenshot({path:process.env.SCREENSHOT_DIR+'/national-'+width+'.png'});
+      }
+      const name=records.first().locator('td').first();
+      const left=(await name.boundingBox()).x;
+      await scroll.evaluate(e=>e.scrollLeft=e.scrollWidth);
+      assert.ok(Math.abs((await name.boundingBox()).x-left)<1);
+      await scroll.evaluate(e=>e.scrollTo(0,0));
+    }
+    await page.setViewportSize({width:1280,height:900});
+    await page.getByRole('button',{name:'Explain Quadrants'}).click();
+    assert.match(await page.locator('#measure-detail').textContent(),/Quad 1A/);
+    await page.keyboard.press('Escape');
+    for(const [index,label] of ['Q1A','Q1','Q2','Q3','Q4','FCS'].entries()){
+      for(const direction of [1,-1]){
+        await page.getByRole('button',{name:'Sort by '+label,exact:true}).click();
+        const pairs=await records.evaluateAll((rs,col)=>rs.map(r=>r.cells[col].textContent.split('-').map(Number)),index+1);
+        assert.ok(pairs.slice(1).every(([w,l],i)=>direction*(pairs[i][0]-w||l-pairs[i][1])>=0));
+      }
+    }
+    await page.locator('#natsearch').fill('Central Michigan');
+    assert.equal(await records.count(),1);
+    assert.equal(await records.first().locator('td').first().textContent(),'Central Michigan');
+    await page.getByRole('button',{name:'Ratings',exact:true}).click();
+    assert.equal(await records.count(),1);
+    await page.locator('#natsearch').fill('');
+    assert.equal(await records.count(),143);
     await go('h2h');
     await page.locator('#h2hpick').selectOption('foot');
     assert.ok((await page.locator('#bars').textContent()).includes(ratings[0]));
@@ -130,5 +171,5 @@ try{
     assert.match(content,/\+0.65/);
   }
   assert.deepEqual(errors,[]);
-  console.log('WAPB passed in both seasons across Dynasty, Schedules, National, Head-to-Head, Quad Maps and History.');
+  console.log('WAPB and all 138 national quadrant records passed in both seasons across Dynasty, Schedules, National, Head-to-Head, Quad Maps and History.');
 }finally{await browser.close();}
