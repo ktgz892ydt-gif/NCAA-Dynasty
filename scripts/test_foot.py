@@ -221,7 +221,10 @@ class FootTests(unittest.TestCase):
                     69: 0.009082111356683936, 70: -0.009082111356683936,
                     138: -2.685304435463185}
         for rank, value in expected.items():
-            self.assertAlmostEqual(normal_score(rank, 138), value, places=13,
+            # Ten places catches any real change to the approximation while
+            # staying far outside last-bit differences between builds. The
+            # margin that actually protects the ranks is asserted below.
+            self.assertAlmostEqual(normal_score(rank, 138), value, places=10,
                                    msg=f'rank {rank}')
 
     def test_published_ratings_reproduce_from_the_published_inputs(self):
@@ -232,10 +235,17 @@ class FootTests(unittest.TestCase):
         rebuilt = update_foot(copy.deepcopy(published), source)
         for was, now in zip(published['ratings'], rebuilt['ratings']):
             self.assertEqual(was['t'], now['t'])
+            # The published artefacts are the rank and the records, and both are
+            # integers and strings: they must come back identically.
             self.assertEqual(was['footrank'], now['footrank'], was['t'])
             self.assertEqual(was['quads'], now['quads'], was['t'])
             if was['foot'] is not None:
-                self.assertEqual(was['foot'], now['foot'], was['t'])
+                # The score itself must not be pinned bit-for-bit. It is built
+                # from inv_cdf, whose last bits may differ between CPython
+                # builds, and asserting equality here failed CI on 3.12 while
+                # every rank and every quadrant record was unchanged.
+                self.assertAlmostEqual(was['foot'], now['foot'], places=10,
+                                       msg=was['t'])
 
     def test_rebuilding_is_stable(self):
         source = json.loads((ROOT / 'data/seasons/2026/inputs/srs-reference.json').read_text())
@@ -244,6 +254,24 @@ class FootTests(unittest.TestCase):
         twice = update_foot(copy.deepcopy(once), source)
         self.assertEqual([r.get('foot') for r in twice['ratings']],
                          [r.get('foot') for r in once['ratings']])
+
+    def test_rank_boundaries_sit_far_above_float_noise(self):
+        """Why the ranks survive a different CPython or a different BLAS.
+
+        FOOT scores land on a lattice of (SOR rank, SRS rank) integer pairs, so
+        two teams are either exactly level or separated by a wide margin. The
+        drift this has to absorb is about 1e-13 for a foreign BLAS and about
+        1e-15 for inv_cdf; competition_ranks also rounds at 1e-12 before
+        comparing. Asserting a floor of 1e-9 leaves three orders of headroom
+        over the drift and four below the margin actually observed, and would
+        fire if the composite ever became fragile.
+        """
+        for season, data in self.seasons.items():
+            scores = sorted(r['foot'] for r in self.ranked(data))
+            gaps = [b - a for a, b in zip(scores, scores[1:]) if b > a]
+            self.assertTrue(gaps, season)
+            self.assertGreater(min(gaps), 1e-9,
+                               f'{season}: adjacent FOOT scores are too close to rank safely')
 
     def test_competition_ranks_share_a_place_on_a_tie(self):
         ranks = competition_ranks({'a': 1.0, 'b': 1.0, 'c': 0.5}, ['a', 'b', 'c'])
