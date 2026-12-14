@@ -26,10 +26,10 @@ def without_foot(data):
     for cells in data['values'].values():
         for key in FOOT_KEYS:cells.pop(key,None)
     for row in data['ratings']:
-        for key in ('foot','footrank','quads'):row.pop(key,None)
+        for key in ('foot','footrank','quads','q1a'):row.pop(key,None)
     for games in data['schedules'].values():
         for game in games:
-            for key in ('oppFoot','quad'):game.pop(key,None)
+            for key in ('oppFoot','quad','q1a'):game.pop(key,None)
     data['nationalLeaders'].pop('foot',None)
     return data
 

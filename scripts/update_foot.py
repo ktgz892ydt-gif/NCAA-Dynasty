@@ -41,9 +41,14 @@ import statistics
 # Men's basketball NET quadrant boundaries, as opponent-rank cut points on a
 # 353-team Division I field: where Quad 1, Quad 2 and Quad 3 end, by site.
 NET_CUTS = {'H': (30, 75, 160), 'N': (50, 100, 200), 'A': (75, 135, 240)}
+# Quadrant 1A: the top slice of Quad 1, on the same 353-team field. Unlike the
+# four quadrants this is a media and bracketology convention rather than an
+# official NCAA definition, which is why it is kept as an annotation on Quad 1
+# and never as a tier of its own.
+NET_1A = {'H': 15, 'N': 25, 'A': 40}
 NET_FIELD = 353
 BUCKETS = ('Q1', 'Q2', 'Q3', 'Q4', 'NF')
-FOOT_KEYS = ('foot', 'q1', 'q2', 'q3', 'q4', 'qnf', 'q1opp')
+FOOT_KEYS = ('foot', 'q1', 'q1a', 'q2', 'q3', 'q4', 'qnf')
 WEIGHTS = {'sor': 0.5, 'srs': 0.5}
 
 
@@ -55,6 +60,16 @@ def cut_points(field):
     """
     return {site: tuple(max(1, round(c * field / NET_FIELD)) for c in cuts)
             for site, cuts in NET_CUTS.items()}
+
+
+def elite_cut_points(field):
+    """Quad 1A boundaries, scaled the same way as the quadrants themselves."""
+    return {site: max(1, round(c * field / NET_FIELD)) for site, c in NET_1A.items()}
+
+
+def is_elite(opponent_rank, site, elite):
+    """Whether a Quad 1 game is in its top slice. Never its own tier."""
+    return opponent_rank is not None and opponent_rank <= elite[site]
 
 
 def normal_score(rank, field):
@@ -107,8 +122,13 @@ def update_foot(data, source):
              for t in eligible}
     rank = competition_ranks(score, eligible)
     cuts = cut_points(field)
+    elite = elite_cut_points(field)
+    if any(elite[site] >= cuts[site][0] for site in elite):
+        raise ValueError('Quad 1A must sit strictly inside Quad 1.')
 
     records = {t: {b: [0, 0] for b in BUCKETS} for t in eligible}
+    # Quad 1A is counted alongside, never inside, so the tiers still reconcile.
+    elite_records = {t: [0, 0] for t in eligible}
     for game in data['scoreboard']:
         if game['as'] == game['hs']:
             raise ValueError('Tied games need an explicit quadrant policy.')
@@ -119,7 +139,10 @@ def update_foot(data, source):
                                           (game['a'], game['h'], away_site, not home_won)):
             if team not in records:
                 continue
-            records[team][bucket(rank.get(opponent), site, cuts)][0 if won else 1] += 1
+            opponent_rank = rank.get(opponent)
+            records[team][bucket(opponent_rank, site, cuts)][0 if won else 1] += 1
+            if is_elite(opponent_rank, site, elite):
+                elite_records[team][0 if won else 1] += 1
 
     # The identity the whole scheme stands on: every game lands in exactly one
     # bucket, so the buckets have to add back up to the published record.
@@ -136,11 +159,15 @@ def update_foot(data, source):
     def shown(team):
         return {b: f"{records[team][b][0]}-{records[team][b][1]}" for b in BUCKETS}
 
+    def elite_shown(team):
+        return f'{elite_records[team][0]}-{elite_records[team][1]}'
+
     for row in data['ratings']:
         team = row['t']
         row['foot'] = score.get(team)
         row['footrank'] = rank.get(team)
         row['quads'] = shown(team) if team in records else None
+        row['q1a'] = elite_shown(team) if team in records else None
 
     for short in data['teams']:
         full = data['canon'][short]
@@ -150,20 +177,26 @@ def update_foot(data, source):
         cells['foot'] = {'v': rank[full], 'rank': rank[full], 'of': field}
         for key, b in (('q1', 'Q1'), ('q2', 'Q2'), ('q3', 'Q3'), ('q4', 'Q4'), ('qnf', 'NF')):
             cells[key] = {'v': shown(full)[b], 'rank': None, 'of': None}
-        cells['q1opp'] = {'v': sum(records[full]['Q1']), 'rank': None, 'of': None}
+        cells['q1a'] = {'v': elite_shown(full), 'rank': None, 'of': None}
 
     # Per-game annotation for the schedule tab, cross-checked against the
     # scoreboard-derived records so the two can never drift apart.
     for short, games in data['schedules'].items():
         full = data['canon'][short]
         tally = {b: [0, 0] for b in BUCKETS}
+        elite_tally = [0, 0]
         for game in games:
             opponent_rank = rank.get(game['opp'])
             game['oppFoot'] = opponent_rank
             game['quad'] = bucket(opponent_rank, game['site'], cuts)
+            game['q1a'] = is_elite(opponent_rank, game['site'], elite)
             tally[game['quad']][0 if game['w'] else 1] += 1
+            if game['q1a']:
+                elite_tally[0 if game['w'] else 1] += 1
         if full in records and tally != records[full]:
             raise ValueError('Schedule quadrants disagree with the scoreboard: ' + short)
+        if full in records and elite_tally != elite_records[full]:
+            raise ValueError('Schedule Quad 1A disagrees with the scoreboard: ' + short)
 
     ordered = sorted(eligible, key=lambda t: (rank[t], t))
     data['nationalLeaders']['foot'] = [{'t': t, 'v': rank[t]} for t in ordered[:10]]
@@ -192,6 +225,14 @@ def update_foot(data, source):
                        for site, c in cuts.items()},
         'cut_point_source': f'Men\'s basketball NET boundaries {NET_CUTS} on a '
                             f'{NET_FIELD}-team field, scaled proportionally to {field}.',
+        'elite_cut_points': {site: {'q1a_max': c} for site, c in elite.items()},
+        'elite_definition': 'Quad 1A is the top slice of Quad 1, not a fifth tier: it is '
+                            'reported alongside the quadrants and is never added into them, '
+                            'so the record still reconciles.',
+        'elite_source': f'Quad 1A boundaries {NET_1A} on a {NET_FIELD}-team field, scaled to '
+                        f'{field}. Unlike the four quadrants, the 1A split is a media and '
+                        f'bracketology convention rather than an official NCAA definition; '
+                        f'the NCAA defines only Quadrants 1 to 4.',
         'non_fbs': 'Games against the synthetic FCS buckets are reported in their own bucket. '
                    'The buckets carry no FOOT rank, and their 0-12 displayed records are a '
                    'legacy convention rather than played games.',

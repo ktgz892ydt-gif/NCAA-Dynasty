@@ -11,8 +11,9 @@ import math
 import statistics
 import unittest
 from season_io import ROOT
-from update_foot import (BUCKETS, FOOT_KEYS, NET_CUTS, NET_FIELD, WEIGHTS, bucket,
-                         competition_ranks, cut_points, normal_score, update_foot)
+from update_foot import (BUCKETS, FOOT_KEYS, NET_1A, NET_CUTS, NET_FIELD, WEIGHTS,
+                         bucket, competition_ranks, cut_points, elite_cut_points,
+                         is_elite, normal_score, update_foot)
 
 SEASONS = ('2026', '2027')
 
@@ -180,13 +181,53 @@ class FootTests(unittest.TestCase):
                     self.assertEqual(game['quad'],
                                      'NF' if game['oppFoot'] is None else game['quad'])
 
-    def test_quad_one_opportunities_match_the_quad_one_record(self):
+    # ---------- Quad 1A ----------
+
+    def test_quad_one_a_boundaries_are_pinned_and_sit_inside_quad_one(self):
+        """1A is a media convention, so its numbers are pinned here explicitly."""
+        self.assertEqual(NET_1A, {'H': 15, 'N': 25, 'A': 40})
+        self.assertEqual(elite_cut_points(138), {'H': 6, 'N': 10, 'A': 16})
+        self.assertEqual(elite_cut_points(NET_FIELD), NET_1A)
+        quads, elite = cut_points(138), elite_cut_points(138)
+        for site in elite:
+            # Strictly inside: a 1A game is always also a Quad 1 game.
+            self.assertLess(elite[site], quads[site][0], site)
+
+    def test_quad_one_a_never_exceeds_quad_one(self):
         for season, data in self.seasons.items():
-            for short in data['teams']:
-                cells = data['values'][short]
-                self.assertEqual(cells['q1opp']['v'],
-                                 sum(int(n) for n in cells['q1']['v'].split('-')),
-                                 f'{season} {short}')
+            for row in self.ranked(data):
+                elite = [int(n) for n in row['q1a'].split('-')]
+                first = [int(n) for n in row['quads']['Q1'].split('-')]
+                self.assertLessEqual(elite[0], first[0], f'{season} {row["t"]} wins')
+                self.assertLessEqual(elite[1], first[1], f'{season} {row["t"]} losses')
+
+    def test_quad_one_a_is_not_a_tier_and_is_left_out_of_the_identity(self):
+        """Counting 1A as a tier would double every elite game. It must not be one."""
+        self.assertNotIn('Q1A', BUCKETS)
+        for season, data in self.seasons.items():
+            for row in self.ranked(data):
+                counted = sum(int(n) for b in BUCKETS for n in row['quads'][b].split('-'))
+                self.assertEqual(counted, row['g'], f'{season} {row["t"]}')
+
+    def test_quad_one_a_games_are_marked_on_the_schedule(self):
+        for season, data in self.seasons.items():
+            for short, games in data['schedules'].items():
+                tally = [0, 0]
+                for game in games:
+                    self.assertIsInstance(game['q1a'], bool, season)
+                    if game['q1a']:
+                        # Every 1A game is a Quad 1 game; the reverse need not hold.
+                        self.assertEqual(game['quad'], 'Q1', f'{season} {short} wk{game["wk"]}')
+                        tally[0 if game['w'] else 1] += 1
+                self.assertEqual(data['values'][short]['q1a']['v'],
+                                 f'{tally[0]}-{tally[1]}', f'{season} {short}')
+
+    def test_is_elite_reads_the_boundary_inclusively(self):
+        elite = elite_cut_points(138)
+        for site, cut in elite.items():
+            self.assertTrue(is_elite(cut, site, elite), site)
+            self.assertFalse(is_elite(cut + 1, site, elite), site)
+        self.assertFalse(is_elite(None, 'H', elite))
 
     def test_every_declared_metric_is_filled_for_every_dynasty_team(self):
         for season, data in self.seasons.items():

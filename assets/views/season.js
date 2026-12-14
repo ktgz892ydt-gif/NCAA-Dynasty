@@ -70,11 +70,11 @@ const EXPLANATIONS={
   foot:{title:'FOOT · Résumé and efficiency composite',summary:'One ordering that reads a season through both of the things this site measures separately: what a team achieved, and how strong it has been.',
     detail:`This is the site’s answer to men’s basketball’s NET, which blends a results component with adjusted efficiency. FOOT blends the two equivalents here — Strength of Record and SRS — and nothing else. #1 is best, out of ${(DATA.footMethod?.ranked_teams??0)} FBS teams. The two legs are combined as normal scores of each team’s <em>rank</em> in that leg, not of the underlying numbers, because SOR’s own quantity is a probability whose median across the field is 1.000: averaged on its own scale it would hand the whole ordering to SRS while appearing to weigh both. The weights are an even split. That is not a tuned figure — the NCAA has never published NET’s internal weights, so there is nothing to copy, and an invented number would be worse than an even one. FOOT is a summary of a finished season, not a forecast or an official ranking, and it carries both of its legs’ caveats.`},
   quad:{title:'Résumé quadrants',summary:'Which games a team actually won, sorted by how good the opponent was and where it was played.',
-    detail:`Every game is placed in one of four tiers by the opponent’s FOOT rank, with the bar set lower for a road game than a home one — beating the 40th-best team away is worth more than beating them at home. On this season’s ${(DATA.quadMethod?.field??0)}-team field a Quad 1 game means a top ${(DATA.quadMethod?.cut_points?.H?.q1_max??'—')} opponent at home, top ${(DATA.quadMethod?.cut_points?.N?.q1_max??'—')} at a neutral site, or top ${(DATA.quadMethod?.cut_points?.A?.q1_max??'—')} on the road. The boundaries are basketball’s own, scaled to this field by the same proportions. Games against the synthetic FCS buckets get their own row rather than being hidden: those buckets have no FOOT rank, and their displayed 0–12 records are a presentation convention rather than played games. The four tiers and that row always add back up to the published record, which is the check that every game was counted once. Two honest limits. A twelve-game season offers far fewer high-tier chances than basketball’s thirty-one — most teams see one or two Quad 1 games all year, and many see none, which is why the number of chances is shown next to the record. And the tiers are keyed on a rating that itself contains a results term, exactly as the NCAA’s are; it is a single pass rather than a circular one, but it is worth knowing.`},
+    detail:`Every game is placed in one of four tiers by the opponent’s FOOT rank, with the bar set lower for a road game than a home one — beating the 40th-best team away is worth more than beating them at home. On this season’s ${(DATA.quadMethod?.field??0)}-team field a Quad 1 game means a top ${(DATA.quadMethod?.cut_points?.H?.q1_max??'—')} opponent at home, top ${(DATA.quadMethod?.cut_points?.N?.q1_max??'—')} at a neutral site, or top ${(DATA.quadMethod?.cut_points?.A?.q1_max??'—')} on the road. The boundaries are basketball’s own, scaled to this field by the same proportions. Games against the synthetic FCS buckets get their own row rather than being hidden: those buckets have no FOOT rank, and their displayed 0–12 records are a presentation convention rather than played games. The four tiers and that row always add back up to the published record, which is the check that every game was counted once. Quad 1A is the top slice of Quad 1 — a top ${(DATA.quadMethod?.elite_cut_points?.H?.q1a_max??'—')} opponent at home, top ${(DATA.quadMethod?.elite_cut_points?.N?.q1a_max??'—')} at a neutral site, top ${(DATA.quadMethod?.elite_cut_points?.A?.q1a_max??'—')} on the road — and it separates the genuinely elite win from the ordinary Quad 1 one. It is reported beside the tiers and never added into them, so the record still reconciles. Two caveats: these are rare, and only fourteen teams in the country managed a Quad 1A win in 2027, so a 0–0 means scarce opportunity rather than missing data; and unlike the four quadrants, the 1A split is a media and bracketology convention rather than an official NCAA definition, which defines only Quadrants 1 to 4. Two honest limits. A twelve-game season offers far fewer high-tier chances than basketball’s thirty-one — most teams see one or two Quad 1 games all year, and many see none, so an empty row means no opportunities rather than no data. And the tiers are keyed on a rating that itself contains a results term, exactly as the NCAA’s are; it is a single pass rather than a circular one, but it is worth knowing.`},
   av:{title:'Approximate Value · AV',summary:'A dynasty adaptation of Approximate Value: team performance creates points pools, then individual players receive shares based on production and participation.',
     detail:'A team or position-group pool is not an individual player’s AV. Quarterbacks include an efficiency adjustment; specialist values can be negative. Drive-rate baselines use the three dynasty teams, and defensive pools stay marked est. because the drive count is estimated. Only the players the source screens actually identify get their own row: the quarterback room, the kicker and the punter. Per-player rows for linemen, backs, receivers and defenders are not listed at all, because splitting a position pool needs Games Started and NCAA 26 reports games played and snaps only.'}
 };
-const QUADKEYS=new Set(['q1','q2','q3','q4','qnf','q1opp']);
+const QUADKEYS=new Set(['q1','q1a','q2','q3','q4','qnf']);
 const helpKey=key=>key.startsWith('av_')?'av':QUADKEYS.has(key)?'quad':key==='footrank'?'foot':key;
 const dialog=$('#measure-dialog');
 let helpOpener=null;
@@ -360,8 +360,10 @@ function renderRadar(){
 /* Quadrants come from the build: every game carries the bucket it was counted
    in, so the badges here and the Q1-Q4 rows in the stat table are the same
    numbers read twice. scripts/test_foot.py checks they agree. */
-const QUADLABEL={Q1:'Quad 1',Q2:'Quad 2',Q3:'Quad 3',Q4:'Quad 4',NF:'Non-FBS'};
-const QUADORDER=['Q1','Q2','Q3','Q4','NF'];
+const QUADLABEL={Q1:'Quad 1',Q1A:'Quad 1A',Q2:'Quad 2',Q3:'Quad 3',Q4:'Quad 4',NF:'Non-FBS'};
+/* Q1A is a slice of Q1, not a tier, so it rides in the summary next to Q1 and is
+   never added to it. The badge on a game shows the finer label where it applies. */
+const QUADORDER=['Q1','Q1A','Q2','Q3','Q4','NF'];
 function quadSummary(p){
   const parts=QUADORDER.map(q=>{
     const cell=val(p,q==='NF'?'qnf':q.toLowerCase());
@@ -387,7 +389,7 @@ function renderSched(){
     const summary=quadSummary(p); if(summary)c.append(summary);
     (DATA.schedules[p]||[]).forEach(g=>{
       const site=g.site==='H'?'vs':(g.site==='A'?'@':'n');
-      const q=g.quad||null;
+      const q=g.q1a?'Q1A':(g.quad||null);
       const line=el('div',{class:'gm'},[
         el('span',{class:'wk'},'Wk '+g.wk),
         el('span',{class:'st '+(g.w?'W':'L')},g.w?'W':'L'),

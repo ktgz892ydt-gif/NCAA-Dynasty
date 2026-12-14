@@ -248,6 +248,8 @@ body.dialog-open{overflow:hidden}
   border:1px solid var(--grid);color:var(--muted);background:var(--plane);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .qd.qq1{color:var(--s3-text);border-color:var(--s3-text);background:var(--s3-soft)}
+.qd.qq1a{color:var(--s3-text);border-color:var(--s3-text);background:var(--s3-soft);
+  font-weight:800;box-shadow:inset 0 0 0 1px var(--s3-text)}
 .qd.qq2{color:var(--ink2);border-color:var(--axis)}
 .qd.qnf{font-style:italic}
 .qsum{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:-4px 0 12px;

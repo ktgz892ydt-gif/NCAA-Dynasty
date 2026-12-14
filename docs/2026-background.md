@@ -365,9 +365,26 @@ Holding the *fractions* fixed rather than the absolute ranks is what keeps two s
 
 **Non-FBS games get a visible row, not a silent exclusion.** The synthetic buckets carry no FOOT rank, and their displayed 0–12 records are a presentation convention rather than twelve played games (see `legacy-0-12` in the season source notes), so they cannot be tiered honestly. Hiding those games would be worse than labelling them: 2026 contains 122 of them touching 120 of 138 teams, against 2027's 28 touching 28, so a silent drop would leave most of the 2026 field with quadrant records that do not add up to twelve. This is the one place quadrants are strictly better behaved than RPI, which has no way to report the same games without distorting its opponent-record terms.
 
+### Quad 1A
+
+Quad 1A is the top slice of Quad 1: a top 6 opponent at home, top 10 at a neutral site, top 16 on the road, scaled from basketball's 15/25/40 on the same 353-team field. It answers the question the four tiers cannot — whether a Quad 1 win was against the bottom of that tier or the top of it.
+
+2027 Central Michigan is the case for carrying it. Their Quad 1 record is 2–0, and read alone it says those wins were equivalent:
+
+| Game | Opponent FOOT rank | Tier |
+| --- | --- | --- |
+| at Kansas State, won 34–6 | #24 | Quad 1 |
+| at Western Michigan, won 52–7 | #14 | **Quad 1A** |
+
+Only the second is elite, and only Quad 1A says so. Nationally these are rare: 14 teams managed a Quad 1A win in 2027 and 23 in 2026, and 64 and 66 teams respectively never got the chance. A 0–0 therefore means scarce opportunity rather than missing data, which is why the explanation on the page carries the national count.
+
+**Two things it is not.** It is not a fifth tier: it is reported beside the quadrants and never added into them, because folding it in would count every elite game twice and break the reconciliation. `update_foot.py` refuses to build if the 1A boundaries are not strictly inside the Quad 1 boundaries, and `test_foot.py` checks both that containment and that 1A stays out of the identity.
+
+And unlike the four quadrants, **the 1A split is a media and bracketology convention, not an official NCAA definition.** The NCAA defines only Quadrants 1 to 4; the 15/25/40 boundaries come from team sheets and bracketology practice. Everything else on this page inherits official numbers, so the weaker provenance is recorded rather than glossed.
+
 ### Two limits worth stating
 
-**Quad 1 is sparse, and that is the finding rather than a flaw.** A basketball team plays about thirty-one games and sees roughly ten Quad 1 opponents. Here the mean is 1.75 (2026) and 1.80 (2027), the median is one and two, and 37 and 31 teams respectively get no Quad 1 game at all. The tiers are deliberately not widened to fill the row: any wider boundary would be a number invented here rather than inherited, and most FBS teams genuinely never play an elite opponent. Quad 1 *opportunities* are published next to the record so an empty row reads as no chances rather than no data.
+**Quad 1 is sparse, and that is the finding rather than a flaw.** A basketball team plays about thirty-one games and sees roughly ten Quad 1 opponents. Here the mean is 1.75 (2026) and 1.80 (2027), the median is one and two, and 37 and 31 teams respectively get no Quad 1 game at all. The tiers are deliberately not widened to fill the row: any wider boundary would be a number invented here rather than inherited, and most FBS teams genuinely never play an elite opponent. An empty row therefore means no opportunity, not missing data.
 
 The resulting distribution is lopsided by design — in 2027, Quad 1 and Quad 2 are 15% and 14% of all team-games while Quad 4 is 43%.
 

@@ -117,6 +117,14 @@
   },
   {
     "group": "Résumé",
+    "name": "Quad 1A Record",
+    "key": "q1a",
+    "fmt": "record",
+    "higherBetter": null,
+    "pick": "Q1A · Record against the top slice of Quad 1"
+  },
+  {
+    "group": "Résumé",
     "name": "Quad 2 Record",
     "key": "q2",
     "fmt": "record",
@@ -146,14 +154,6 @@
     "fmt": "record",
     "higherBetter": null,
     "pick": "Non-FBS · Record against synthetic FCS buckets"
-  },
-  {
-    "group": "Résumé",
-    "name": "Quad 1 Opportunities",
-    "key": "q1opp",
-    "fmt": "int",
-    "higherBetter": null,
-    "pick": "Q1 Chances · Quad 1 games played"
   },
   {
     "group": "Core Efficiency",
