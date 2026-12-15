@@ -25,15 +25,21 @@ function showSources(facts){
   return detail;
 }
 
-export function mountAsk({seasons,dataset,selected}){
+// Resolve season choices independently of the dashboard's active tab.
+function seasonChoice(question,years){
+  if(/^(?:all|both)[.!?]?$/i.test(question))return years;
+  const named=[...new Set(question.match(/\b20\d{2}\b(?!\s*(?:yards?|yds?|points?|passes|attempts)\b)/gi)||[])];
+  if(named.length)return named;
+  if(/\b(?:all|both|every|across)\s+(?:published |available )?(?:years?|seasons?)\b|\ball[- ]time\b/i.test(question))return years;
+  if(/\b(?:latest|most recent|current|this) (?:year|season)\b/i.test(question))return years.slice(-1);
+  return [];
+}
+
+export function mountAsk({seasons,dataset}){
   const dialog=$('chat'),input=$('input'),log=$('log'),scroll=$('scroll');
-  const history=[],extra=new Map();
-  let pending=null,lastYear='';
-  const dismiss=()=>{$('tip').hidden=true;};
+  const history=[],extra=new Map(),years=seasons.map(s=>s.id);
+  let pending=null,conversationYears=[],waitingForYear='';
   $('launch').hidden=false;
-  $('dismiss').onclick=dismiss;
-  setTimeout(dismiss,7000);
-  window.addEventListener('scroll',dismiss,{once:true,passive:true});
   const bottom=()=>{scroll.scrollTop=scroll.scrollHeight;};
   const status=s=>{$('status').textContent=s;bottom();};
   function busy(value){
@@ -42,7 +48,7 @@ export function mountAsk({seasons,dataset,selected}){
   }
   function reset(){
     pending?.abort();pending=null;busy(false);
-    history.length=0;input.value='';
+    history.length=0;conversationYears=[];waitingForYear='';input.value='';
     log.replaceChildren();$('intro').hidden=false;
     status('');input.focus();
   }
@@ -56,17 +62,10 @@ export function mountAsk({seasons,dataset,selected}){
     dialog.style.maxHeight=view.height+'px';
   };
   window.visualViewport?.addEventListener('resize',fit);
-  function open(){
-    dismiss();
-    if(lastYear!==selected()){
-      lastYear=selected();history.length=0;log.replaceChildren();$('intro').hidden=false;
-      input.value='';status('');
-    }
-    $('year').textContent=lastYear+' season · '+seasons.length+' seasons available';
+  $('open').onclick=()=>{
     dialog.showModal();fit();
-    $('close').focus({preventScroll:true});
-  }
-  $('open').onclick=open;$('greet').onclick=open;
+    input.focus({preventScroll:true});
+  };
   $('close').onclick=()=>dialog.close();
   dialog.addEventListener('click',e=>{
     const b=dialog.getBoundingClientRect();
@@ -75,7 +74,12 @@ export function mountAsk({seasons,dataset,selected}){
   dialog.addEventListener('close',()=>{
     pending?.abort();pending=null;busy(false);status('');$('open').focus({preventScroll:true});
   });
-  for(const sample of ['Compare Western, Central and Eastern by FOOT.','Who led the country in passing yards?','Which win helped Western’s WAPB most?']){
+  const samples=[
+    `Who led the country in passing yards in ${years[0]}?`,
+    years.length>1 ? 'Compare Western’s FOOT rank across all seasons.' : 'How many games did Western win in '+years[0]+'?',
+    'What does WAPB mean?'
+  ];
+  for(const sample of samples){
     const b=text('button',sample);b.type='button';
     b.onclick=()=>{input.value=sample;input.focus();};
     $('prompts').append(b);
@@ -93,17 +97,40 @@ export function mountAsk({seasons,dataset,selected}){
     }
     return {season,stats:extra.get(path)};
   }
+  function exchange(question,answer,facts){
+    const you=text('p',question);you.className='ask-you';
+    const reply=text('div',answer);reply.className='ask-reply';
+    if(facts)reply.append(showSources(facts));
+    log.append(you,reply);$('intro').hidden=true;input.value='';
+    history.push({question,answer:answer.slice(0,650)});
+    status('');scroll.scrollTop=you.offsetTop-12;
+  }
   $('form').onsubmit=async e=>{
     e.preventDefault();
-    const question=input.value.trim();
-    if(pending||!question)return;
-    if(/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/.test(question)){
+    const message=input.value.trim();
+    if(pending||!message)return;
+    if(/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/.test(message)){
       status('Please remove the API key from your question.');return;
     }
+    const named=seasonChoice(message,years);
+    if(named.some(y=>!years.includes(y))){
+      status('Available seasons: '+years.join(', ')+'.');return;
+    }
+    const onlyYear=named.length && !message.replace(/\b(?:the|in|for|seasons?|years?|please|and|all|both|every|latest|most recent|current|this|20\d{2})\b|[\s,.!?&-]/gi,'');
+    if(onlyYear&&!waitingForYear&&!history.length){
+      conversationYears=named;
+      exchange(message,'What would you like to know about '+named.join(' and ')+'?');
+      return;
+    }
+    // Preserve the original question when a season is supplied in a second turn.
+    const combined=waitingForYear+' ('+named.join(', ')+')';
+    const question=onlyYear&&waitingForYear&&combined.length<=500 ? combined : message;
+    const scope=named.length?named:conversationYears;
     const request=new AbortController();
     const {signal}=request;
     pending=request;busy(true);status('Reading your question…');
-    const context={question,selected:lastYear,history:history.slice(-2)};
+    // The deployed Worker requires a nonempty selected field, even for definitions.
+    const context={question,selected:scope.join(', ')||'unspecified',history:history.slice(-2)};
     async function post(route,payload){
       signal.throwIfAborted();
       const result=await fetch(worker+'/'+route,{method:'POST',signal,credentials:'omit',redirect:'error',
@@ -117,16 +144,31 @@ export function mountAsk({seasons,dataset,selected}){
     }
     const timeout=setTimeout(()=>request.abort('timeout'),65000);
     try{
-      const current=await dataset(seasons.find(s=>s.id===lastYear));
-      const categories=Object.fromEntries(Object.entries(current.playerLeaders||{}).map(([k,v])=>[k,v.columns]));
-      const {plan}=await post('plan',{years:seasons.map(s=>s.id),categories});
+      const categories={};
+      for(const entry of seasons.filter(s=>!scope.length||scope.includes(s.id))){
+        const season=await dataset(entry);
+        signal.throwIfAborted();
+        for(const [key,block] of Object.entries(season.playerLeaders||{})){
+          categories[key]=[...new Set([...(categories[key]||[]),...block.columns])];
+        }
+      }
+      const {plan}=await post('plan',{years,categories});
       signal.throwIfAborted();
       let answer=plan.clarification,facts;
+      // A planner guess must never silently choose a year for a new conversation.
+      if(!scope.length && plan.kind!=='guide' && (plan.kind!=='clarify'||/season|year|20\d{2}/i.test(answer))){
+        waitingForYear=question;
+        const choices=years.length>1 ? years.join(', ')+' or all seasons' : years[0];
+        exchange(message,'Which season should I check — '+choices+'?');
+        return;
+      }
+      let requested=scope;
       if(plan.kind!=='clarify'){
         status('Checking the season data…');
-        const years=new Set(plan.years.length?plan.years:[lastYear]);
-        const entries=seasons.filter(s=>years.has(s.id));
-        if(years.size!==entries.length)throw Error('Available seasons: '+seasons.map(s=>s.id).join(', ')+'.');
+        if(!scope.length)requested=years; // A definition applies across seasons.
+        else if(!named.length&&plan.years.length)requested=plan.years;
+        const entries=seasons.filter(s=>requested.includes(s.id));
+        if(new Set(requested).size!==entries.length)throw Error('Available seasons: '+years.join(', ')+'.');
         const data=await Promise.all(entries.map(load));
         signal.throwIfAborted();
         facts=query(plan,data);
@@ -138,12 +180,10 @@ export function mountAsk({seasons,dataset,selected}){
       }
       signal.throwIfAborted();
       if(!answer)throw Error('Please rephrase that question.');
-      const you=text('p',question);you.className='ask-you';
-      const reply=text('div',answer);reply.className='ask-reply';
-      if(facts)reply.append(showSources(facts));
-      log.append(you,reply);$('intro').hidden=true;input.value='';
-      history.push({question,answer:answer.slice(0,650)});
-      status('');scroll.scrollTop=you.offsetTop-12;
+      if(facts&&plan.kind!=='guide')conversationYears=requested;
+      else if(named.length)conversationYears=named;
+      waitingForYear='';
+      exchange(message,answer,facts);
     }catch(err){
       if(pending!==request)return;
       status(signal.aborted?'The request timed out. Try again.':

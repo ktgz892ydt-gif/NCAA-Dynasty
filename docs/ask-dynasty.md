@@ -12,7 +12,9 @@ The public dashboard remains on GitHub Pages. The chat uses the Worker at https:
 
 ## Operation and cost
 
-Each normal question calls OpenAI twice. The first request interprets the question. The dashboard checks the requested fields and years, then filters and sorts published data locally. The second request explains the results. Each request includes up to two recent exchanges. The Worker uses the Responses API with storage disabled. The dashboard keeps the conversation in page memory until you reset it, switch seasons or reload.
+Each normal question calls OpenAI twice. The first request interprets the question. The dashboard checks the requested fields and years, then filters and sorts published data locally. The second request explains the results. Each request includes up to two recent exchanges. The Worker uses the Responses API with storage disabled. The dashboard keeps the conversation in page memory until you reset it or reload.
+
+Chat starts without a selected season. Name a year in the question, start with a year on its own, or ask about all seasons. If a question needs a season, reply with just the year when prompted. Follow-ups use the conversation’s season even if you switch dashboard tabs. Reset clears the chat and its season. Definitions are available without choosing a year.
 
 The shared D1 limits are 90 model requests per UTC day and 1,800 per UTC month, typically about 45 and 900 questions respectively. Failed attempts can consume slots. The counters store period names and counts only. An additional burst guard allows 24 requests per minute per running Worker instance. These are request limits. Dollar costs depend on the tokens used. Monitor [OpenAI usage](https://platform.openai.com/usage) and leave automatic recharge disabled if using prepaid credit.
 

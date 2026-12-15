@@ -366,16 +366,11 @@ body.dialog-open{overflow:hidden}
 }
 
 /* Ask Dynasty */
-#ask-launch{position:fixed;z-index:18;bottom:calc(16px + env(safe-area-inset-bottom));right:16px;
-  display:grid;justify-items:end;gap:9px;pointer-events:none}
-#ask-launch>*{pointer-events:auto;box-shadow:0 4px 20px #0002}
+#ask-launch{position:fixed;z-index:18;bottom:calc(16px + env(safe-area-inset-bottom));right:16px}
 #ask-open,#ask-send{background:var(--ink);color:var(--surface);border-radius:999px;
   display:flex;align-items:center;justify-content:center;gap:9px;font-weight:650}
-#ask-open{height:48px;padding:0 18px;font-size:14px}
-#ask-tip{display:flex;align-items:center;padding-left:8px;font-size:14px;background:var(--surface);
-  border:1px solid var(--grid);border-radius:17px 17px 4px 17px}
-#ask-dismiss,#ask-close{font-size:23px;min-width:44px;min-height:44px;color:var(--ink2)}
-#ask-greet,#ask-reset{min-height:44px}
+#ask-open{height:48px;padding:0 18px;font-size:14px;box-shadow:0 4px 20px #0002}
+#ask-close{font-size:23px;min-width:44px;min-height:44px;color:var(--ink2)}
 #ask-chat{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom)) auto;margin:0;
   width:min(404px,calc(100% - 32px));height:min(635px,calc(100dvh - 40px));
   max-width:none;max-height:none;overflow:hidden;padding:0;box-shadow:0 10px 50px #0003;border:1px solid var(--grid)}
@@ -385,8 +380,7 @@ body:has(#ask-chat[open]){overflow:hidden}
 #ask-chat header{display:flex;align-items:center;gap:4px;padding:11px 8px 11px 17px;border-bottom:1px solid var(--grid);
   background:linear-gradient(to right,var(--s1) 33%,var(--s2) 33% 67%,var(--s3) 67%) top/100% 4px no-repeat}
 #ask-title{font-size:17px;margin:0;letter-spacing:-.02em}
-#ask-year,#ask-reset{font-size:13px;color:var(--ink2)}
-#ask-reset{margin-left:auto;text-decoration:underline;text-underline-offset:3px}
+#ask-reset{font-size:13px;color:var(--ink2);min-height:44px;margin-left:auto;text-decoration:underline;text-underline-offset:3px}
 #ask-scroll{position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
   padding:18px 16px;background:var(--plane);font-size:14px;overflow-wrap:anywhere}
 #ask-intro h3{font-size:18px;margin:0;letter-spacing:-.02em}
