@@ -126,22 +126,61 @@ function select(d,p,stats){
   return {year,scope,teams,fields,sort,direction:p.direction,filters,available:restricted.length,eligible:eligible.length,rows:projected};
 }
 
-// Combine whole team records before ranking or truncating the per-season lists.
-// Keep filters, ratings and individual player performances in their original seasons.
-function overallRecords(results){
-  const first=results[0], groups=new Map();
-  for(const {rows} of results)for(const row of rows){
-    const [w,l]=row.record.split('-').map(Number);
-    if(!groups.has(row.team))groups.set(row.team,{team:row.team,w:0,l:0,seasons:0});
-    const total=groups.get(row.team);
-    total.w+=w;total.l+=l;total.seasons++;
-  }
-  const rows=Array.from(groups.values(),r=>({...r,record:r.w+'-'+r.l,g:r.w+r.l,winpct:per(r.w,r.w+r.l)*100}));
-  return {year:results.map(r=>r.year).join(', '),scope:'Overall regular-season records',
-    sort:first.sort==='record'?'winpct':first.sort,direction:first.direction,filters:[],available:rows.length,eligible:rows.length,rows};
+// Combine team records and requested metrics before applying any row limit.
+// FOOT is standardized within each season. Average its scores, never sum ranks.
+const totals=new Set('pf pa yds ydsa pyds pydsa ryds rydsa ptd rtd sacks fd pen penyds take give todiff tfl'.split(' '));
+const means=new Set('ppg papg ydsPg ydsaPg pydsPg pydsaPg rydsPg rydsaPg foot footrank srs sos sor mov wapb wapbRank adjo adjd adjem elo bt g2 srsRank sosRank movRank adjoRank adjdRank'.split(' '));
+function overallKey(k){
+  if(k==='record')return 'winpct';
+  if(means.has(k))return 'avg_'+k;
+  if(totals.has(k)||['w','l','g','winpct'].includes(k))return k;
+  return null;
 }
 
-export function query(plan,inputs,{overall=false}={}){
+function overallTeams(results){
+  const first=results[0], groups=new Map();
+  for(const {rows} of results)for(const row of rows){
+    if(!groups.has(row.team))groups.set(row.team,[]);
+    groups.get(row.team).push(row);
+  }
+  const rows=[];
+  for(const [team,entries] of groups){
+    const row={team,seasons:entries.length,w:0,l:0};
+    for(const entry of entries){
+      const [w,l]=entry.record.split('-').map(Number);
+      row.w+=w;row.l+=l;
+    }
+    row.record=row.w+'-'+row.l;
+    row.g=row.w+row.l;
+    row.winpct=per(row.w,row.g)*100;
+    for(const field of first.fields){
+      if(!means.has(field)&&!totals.has(field))continue;
+      const values=entries.map(e=>e[field]);
+      if(!values.every(Number.isFinite)||entries.length!==results.length)continue;
+      const sum=values.reduce((a,b)=>a+b,0);
+      row[overallKey(field)]=means.has(field)?sum/values.length:sum;
+    }
+    rows.push(row);
+  }
+  const sort=overallKey(first.sort);
+  const eligible=rows.filter(r=>!sort||Number.isFinite(r[sort]));
+  if(!eligible.length)return null;
+  return {year:results.map(r=>r.year).join(', '),scope:'Overall regular season · avg = mean of season values'+(eligible.length<rows.length?' · partial coverage for '+first.sort:''),
+    sort,direction:first.direction,filters:[],available:rows.length,eligible:eligible.length,rows:eligible};
+}
+
+export function query(plan,inputs,{overall=false,change=!overall}={}){
+  // The planner sometimes interprets "best so far" as improvement. Only a
+  // request for change may collapse two seasons into a previous/current pair.
+  if(plan.sort.startsWith('delta:')&&!change)plan={...plan,sort:plan.sort.slice(6)};
+  const combine=overall&&inputs.length>1&&plan.kind==='teams'&&!plan.filters.length;
+  if(combine){
+    const fields=new Set(plan.fields);
+    if(['foot','footrank'].includes(plan.sort.toLowerCase())||plan.fields.some(f=>/^foot(rank)?$/i.test(f))){
+      fields.add('foot');fields.add('footrank');
+    }
+    plan={...plan,fields:[...fields]};
+  }
   const results=inputs.map(({season,stats={}})=>{
     try{return select(season,plan,stats);}
     catch(error){
@@ -157,11 +196,13 @@ export function query(plan,inputs,{overall=false}={}){
       .map(r=>({...r,previous:byTeam.get(r.team),change:r[k]-byTeam.get(r.team)}));
     b.sort='change';b.previousYear=a.year;b.eligible=b.rows.length;results.shift();
   }
-  if(overall&&results.length>1&&results.every(r=>!r.unavailable)&&plan.kind==='teams'&&!plan.filters.length&&
-    (!results[0].sort||['w','l','g','winpct','record'].includes(results[0].sort))){
-    results.unshift(overallRecords(results));
+  if(combine&&results.length>1&&results.every(r=>!r.unavailable)&&
+    (!results[0].sort||overallKey(results[0].sort))){
+    const summary=overallTeams(results);
+    if(summary)results.unshift(summary);
   }
-  const limit=Math.max(1,Math.min(15,plan.limit||5));
+  // Keep every named program available as evidence even for a top-one question.
+  const limit=Math.min(15,Math.max(1,plan.limit||5,combine?plan.teams.length:0));
   for(const item of results){
     if(item.unavailable)continue;
     const {rows,sort}=item;

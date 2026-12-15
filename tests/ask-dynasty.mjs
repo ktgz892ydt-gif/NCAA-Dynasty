@@ -26,7 +26,21 @@ const records=overall({teams:['WMU']});
 assert.deepEqual(records.map(r=>r.rows[0].record),['20-4','9-3','11-1']);
 assert.equal(records[0].rows[0].winpct,83.3333);
 assert.equal(overall({teams:['CMU','WMU'],limit:1})[0].rows[0].team,'Central Michigan');
-assert.equal(overall({sort:'foot',fields:['foot']}).length,2);
+// Exact query returned by the live planner for "Which team of the three has been the best so far?"
+const comparison={sort:'delta:footrank',direction:'asc',teams:['Western Michigan','Eastern Michigan','Central Michigan'],
+  fields:['w','l','footrank'],limit:5};
+const [combined,first,second]=overall(comparison);
+assert.deepEqual(combined.rows.map(r=>[r.team,r.record,r.avg_footrank,r.avg_foot]),[
+  ['Central Michigan','21-3',27,1.1426],['Western Michigan','20-4',28,1.0288],['Eastern Michigan','8-16',108.5,-0.7744]]);
+assert.deepEqual([first.year,second.year],['2026','2027']);
+assert.equal(first.rows.find(r=>r.team==='Central Michigan').record,'10-2');
+assert.equal(second.rows.find(r=>r.team==='Central Michigan').record,'11-1');
+assert.equal(overall({...comparison,sort:'foot',direction:'desc',limit:1})[0].rows.length,3);
+assert.equal(overall({sort:'foot',fields:['foot']})[0].sort,'avg_foot');
+assert.deepEqual(query({...base,...comparison},seasons,{change:false}).map(r=>r.year),['2026','2027']);
+assert.equal(query({...base,...comparison},seasons,{change:true})[0].rows[0].change,-34);
+assert.equal(overall({sort:'pf',fields:['pf'],teams:['WMU']})[0].rows[0].pf,748);
+assert.equal(overall({sort:'w',teams:['WMU'],fields:['ydsa']})[0].rows[0].record,'20-4');
 assert.equal(overall({filters:[{field:'w',op:'>',value:'10'}]}).length,2);
 assert.equal(overall({kind:'players',category:'PASSING',fields:['YARDS'],sort:'YARDS'}).length,2);
 const forcedFumbles=overall({kind:'players',category:'DEFENSE',fields:['FFUMB'],sort:'FFUMB'});

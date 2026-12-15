@@ -1,4 +1,4 @@
-import {query} from './ask-data.js?v=20261215-4';
+import {query} from './ask-data.js?v=20261215-5';
 
 const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
 const $=id=>document.getElementById('ask-'+id);
@@ -117,14 +117,14 @@ export function mountAsk({seasons,dataset}){
     const scope=named.length?named:nextYears||years;
     const entries=seasons.filter(s=>scope.includes(s.id));
     const byYear=/\b(?:by (?:year|season)|each (?:year|season)|year[- ](?:over|by)[- ]year|season[- ]by[- ]season|single[- ]season)\b/i.test(message);
-    const overall=scope.length>1 && !byYear && (!named.length||named===years||/\boverall\b/i.test(message));
-    const suffix=overall?' (overall across '+scope.join(', ')+')':'';
-    const question=message.length+suffix.length<=500 ? message+suffix : message;
+    const change=/\b(?:improv\w*|declin\w*|chang\w*|regress\w*|increase\w*|decrease\w*|(?:gained|dropped|jumped) (?:the most |[0-9]+ )?(?:spots|places)|delta|got(?:ten)? (?:better|worse))\b/i.test(message);
+    const overall=scope.length>1 && !byYear && !change && (!named.length||named===years||/\boverall\b/i.test(message));
     const request=new AbortController();
     const {signal}=request;
     pending=request;busy(true);status('Reading your question…');
     const selected=scope.length===years.length&&years.length>1?'all seasons':scope.join(', ');
-    const context={question,selected,history:history.slice(-2)};
+    const context={question:message,selected,history:history.slice(-2),
+      scope:{years:entries.map(s=>s.id),mode:overall?'overall across all selected seasons':change?'change':'season results'}};
     async function post(route,payload){
       signal.throwIfAborted();
       const result=await fetch(worker+'/'+route,{method:'POST',signal,credentials:'omit',redirect:'error',
@@ -146,14 +146,14 @@ export function mountAsk({seasons,dataset}){
           categories[key]=[...new Set([...(categories[key]||[]),...block.columns])];
         }
       }
-      const {plan}=await post('plan',{years,categories});
+      const {plan}=await post('plan',{years:context.scope.years,categories});
       signal.throwIfAborted();
       let answer=plan.clarification,facts;
       if(plan.kind!=='clarify'){
         status('Checking the season data…');
         const data=await Promise.all(entries.map(load));
         signal.throwIfAborted();
-        facts=query(plan,data,{overall});
+        facts=query(plan,data,{overall,change});
         while(JSON.stringify(facts).length>15500 && facts.some(f=>f.rows?.length>1)){
           for(const f of facts)if(f.rows?.length>1)f.rows.pop();
         }

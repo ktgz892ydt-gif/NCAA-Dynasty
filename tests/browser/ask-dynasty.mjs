@@ -132,6 +132,31 @@ try{
   assert.equal(requests.at(-1).facts[0].rows[0].record,'20-4');
   await send('What was their record each year?');
   assert.deepEqual(factYears(),allYears);
+  // Reproduce the observed live plan on both tabs, including a stale year guess.
+  const best='Which team of the three has been the best so far?';
+  Object.assign(plan,{kind:'teams',years:['2027'],teams:['Western Michigan','Eastern Michigan','Central Michigan'],
+    fields:['w','l','footrank'],sort:'delta:footrank',direction:'asc',limit:5,filters:[]});
+  let previous;
+  for(const tab of allYears){
+    await page.locator('#ask-close').click();
+    await page.locator('#season-'+tab).click();
+    await page.waitForURL('**season='+tab+'**');
+    await page.locator('#ask-open').click();
+    await send(best);
+    const body=requests.at(-1);
+    assert.deepEqual(body.scope,{years:allYears,mode:'overall across all selected seasons'});
+    assert.deepEqual(factYears(),['2026, 2027',...allYears]);
+    assert.deepEqual(body.facts[0].rows.map(r=>r.record),['21-3','20-4','8-16']);
+    if(previous)assert.deepEqual(body.facts,previous);
+    previous=body.facts;
+  }
+  await send('Which of the three improved the most?');
+  assert.equal(requests.at(-1).facts[0].previousYear,'2026');
+  assert.equal(requests.at(-1).facts[0].rows[0].change,-34);
+  await send('Which of the three was best in 2026?');
+  assert.deepEqual(factYears(),['2026']);
+  await send(best);
+  assert.deepEqual(requests.at(-1).facts,previous);
   assert.deepEqual(errors,[]);
   console.log('Ask Dynasty compact start, overall records, year selection, comparisons, reset and mobile passed.');
 }finally{await browser.close();}
