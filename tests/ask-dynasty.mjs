@@ -24,25 +24,28 @@ assert.throws(()=>select({teams:['Unknown']}));assert.throws(()=>select({fields:
 console.log('Season queries passed.');
 
 const db=new DatabaseSync(':memory:');
-const env={OPENAI_API_KEY:'fake-key',ASK_DYNASTY_CODE:'fake-group-code-here',LIMITS:{
+const env={OPENAI_API_KEY:'fake-key',LIMITS:{
   prepare(sql){const s=db.prepare(sql);return {run:()=>s.run(),bind:(...args)=>({run:()=>({meta:s.run(...args)})})};}
 }};
 const origin='https://ktgz892ydt-gif.github.io';
 const calls=[];
-const request=(opts={})=>worker.fetch(new Request('https://worker.test/'+(opts.path||'plan'),{
-  method:opts.method||'POST',headers:{Origin:opts.origin||origin,Authorization:'Bearer '+(opts.code||env.ASK_DYNASTY_CODE),'Content-Type':'application/json'},
+const request=(opts={})=>worker.fetch(new Request('https://worker.test/'+(opts.path??'plan'),{
+  method:opts.method||'POST',headers:{Origin:opts.origin||origin,'Content-Type':'application/json'},
   body:opts.method?undefined:JSON.stringify(opts.payload||{question:'How did Western do?',selected:'2027'})
 }),opts.env||env);
 globalThis.fetch=async(url,init)=>{
   assert.equal(url,'https://api.openai.com/v1/responses');
-  assert.ok(!init.body.includes(env.ASK_DYNASTY_CODE));
+  assert.equal(init.headers.Authorization,'Bearer '+env.OPENAI_API_KEY);
+  assert.ok(!init.body.includes(env.OPENAI_API_KEY));
   const data=JSON.parse(init.body);calls.push(data);
   const text=data.text?JSON.stringify(base):'Answer';
   return Response.json({status:'completed',output:[{content:[{type:'output_text',text}]}]});
 };
 assert.equal((await request({method:'OPTIONS'})).status,204);
 assert.equal((await request({env:{}})).status,503);
-assert.equal((await request({code:'wrong'})).status,401);
+assert.equal((await request({env:{LIMITS:env.LIMITS}})).status,503);
+assert.equal((await request({env:{OPENAI_API_KEY:'fake-key'}})).status,503);
+assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',configured:true,sharedLimits:true});
 assert.equal((await request({origin:'https://someone.example'})).status,403);
 assert.equal((await request({payload:{question:'x'.repeat(501),selected:'2027'}})).status,400);
 assert.equal(calls.length,0);
@@ -55,4 +58,4 @@ db.exec('UPDATE dynasty_calls SET n=90 WHERE length(period)=10');
 db.exec('UPDATE dynasty_calls SET n=0 WHERE length(period)=7');
 assert.equal((await request()).status,429);
 assert.equal(calls.length,2);
-console.log('Worker routing, authentication, response handling and usage counters passed.');
+console.log('Public Worker routing, response handling and usage counters passed.');

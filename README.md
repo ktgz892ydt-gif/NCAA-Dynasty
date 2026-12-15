@@ -12,7 +12,7 @@ python3 -B scripts/preview.py --port 8765
 
 ## Browse
 
-[Ask Dynasty](docs/ask-dynasty.md) adds an optional group chat for questions about published seasons. The setup guide covers the Cloudflare Worker, access code, usage limits and testing.
+[Ask Dynasty](docs/ask-dynasty.md) adds a public chatbot for questions about published seasons. The setup guide covers the Cloudflare Worker, usage limits and testing.
 
 Choose a year above the existing Dynasty, Head-to-Head, Schedules, National and Leaders navigation. All summaries, ratings, explanations and coverage notes follow that year. Links retain the selected year and section, for example `?season=2026&view=sched`.
 

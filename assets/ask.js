@@ -26,9 +26,9 @@ function showSources(facts){
 }
 
 export function mountAsk({seasons,dataset,selected}){
-  const dialog=$('chat'),input=$('input'),code=$('code'),log=$('log'),scroll=$('scroll');
+  const dialog=$('chat'),input=$('input'),log=$('log'),scroll=$('scroll');
   const history=[],extra=new Map();
-  let pass='',pending=null,lastYear='';
+  let pending=null,lastYear='';
   const dismiss=()=>{$('tip').hidden=true;};
   $('launch').hidden=false;
   $('dismiss').onclick=dismiss;
@@ -39,13 +39,12 @@ export function mountAsk({seasons,dataset,selected}){
   function busy(value){
     $('send').disabled=value;
     input.readOnly=value;
-    code.readOnly=value;
   }
   function reset(){
     pending?.abort();pending=null;busy(false);
-    history.length=0;pass='';code.required=true;code.value='';input.value='';
-    log.replaceChildren();$('intro').hidden=false;$('lock').hidden=false;
-    status('');code.focus();
+    history.length=0;input.value='';
+    log.replaceChildren();$('intro').hidden=false;
+    status('');input.focus();
   }
   $('reset').onclick=reset;
   // iOS and Android can shrink the visual viewport when the keyboard opens.
@@ -78,7 +77,7 @@ export function mountAsk({seasons,dataset,selected}){
   });
   for(const sample of ['Compare Western, Central and Eastern by FOOT.','Who led the country in passing yards?','Which win helped Western’s WAPB most?']){
     const b=text('button',sample);b.type='button';
-    b.onclick=()=>{input.value=sample;(pass||code.value?input:code).focus();};
+    b.onclick=()=>{input.value=sample;input.focus();};
     $('prompts').append(b);
   }
   input.onkeydown=e=>{
@@ -96,11 +95,10 @@ export function mountAsk({seasons,dataset,selected}){
   }
   $('form').onsubmit=async e=>{
     e.preventDefault();
-    const question=input.value.trim(),token=pass||code.value.trim();
+    const question=input.value.trim();
     if(pending||!question)return;
-    if(token.length<16){status('Enter the group access code.');return;}
-    if(token.startsWith('sk-')||/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/.test(question)){
-      status('Use the group code here. Never enter an API key.');return;
+    if(/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/.test(question)){
+      status('Please remove the API key from your question.');return;
     }
     const request=new AbortController();
     const {signal}=request;
@@ -109,13 +107,11 @@ export function mountAsk({seasons,dataset,selected}){
     async function post(route,payload){
       signal.throwIfAborted();
       const result=await fetch(worker+'/'+route,{method:'POST',signal,credentials:'omit',redirect:'error',
-        headers:{'Content-Type':'application/json',Authorization:'Bearer '+encodeURIComponent(token)},
+        headers:{'Content-Type':'application/json'},
         body:JSON.stringify({...context,...payload})});
       const data=await result.json();
       signal.throwIfAborted();
-      if(result.status===401){
-        pass='';code.required=true;code.value='';$('lock').hidden=false;code.focus();
-      }
+      if(result.status===401)throw Error('The Ask Dynasty Worker still needs its public update.');
       if(!result.ok)throw Error(data.error||'The chat service is unavailable.');
       return data;
     }
@@ -125,7 +121,6 @@ export function mountAsk({seasons,dataset,selected}){
       const categories=Object.fromEntries(Object.entries(current.playerLeaders||{}).map(([k,v])=>[k,v.columns]));
       const {plan}=await post('plan',{years:seasons.map(s=>s.id),categories});
       signal.throwIfAborted();
-      pass=token;code.required=false;code.value='';$('lock').hidden=true;
       let answer=plan.clarification,facts;
       if(plan.kind!=='clarify'){
         status('Checking the season data…');

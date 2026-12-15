@@ -1,5 +1,5 @@
 // Ask Dynasty — paste this entire module into the ask-dynasty Worker.
-// Set OPENAI_API_KEY and ASK_DYNASTY_CODE as encrypted Cloudflare secrets.
+// Keep OPENAI_API_KEY in Worker secrets. Bind LIMITS to D1 before enabling public chat.
 const ORIGIN = 'https://ktgz892ydt-gif.github.io';
 const model = 'gpt-6-luna';
 const string = {type:'string'};
@@ -51,7 +51,6 @@ async function allow(db){
   const now=new Date(), stamp=Math.floor(now.getTime()/60000);
   if(minute!==stamp){minute=stamp;calls=0;}
   if(++calls>24) return false;
-  if(!db) return true;
   const day=now.toISOString().slice(0,10);
   await db.prepare('CREATE TABLE IF NOT EXISTS dynasty_calls (period TEXT PRIMARY KEY, n INTEGER NOT NULL)').run();
   for(const [period,cap] of [[day,90],[day.slice(0,7),1800]]){
@@ -61,40 +60,23 @@ async function allow(db){
   return true;
 }
 
-async function correctCode(auth,code){
-  if(!auth.startsWith('Bearer ')||auth.length>1400)return false;
-  const hash=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
-  const [a,b]=await Promise.all([hash(auth.slice(7)),hash(encodeURIComponent(code))]);
-  // Workers implements timingSafeEqual. Local Node tests use the fixed-size fallback.
-  if(crypto.subtle.timingSafeEqual)return crypto.subtle.timingSafeEqual(a,b);
-  const x=new Uint8Array(a),y=new Uint8Array(b);
-  let diff=0;
-  for(let i=0;i<x.length;i++)diff|=x[i]^y[i];
-  return diff===0;
-}
-
 export default {
   async fetch(request,env){
     const path=new URL(request.url).pathname;
     const headers={'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
     const reply=(value,status=200)=>Response.json(value,{status,headers});
-    const code=env.ASK_DYNASTY_CODE?.trim()||'';
-    const ready=!!env.OPENAI_API_KEY && code.length>=16 && code.length<=128 &&
-      !code.startsWith('sk-') && code!==env.OPENAI_API_KEY;
+    const ready=!!env.OPENAI_API_KEY?.trim();
     if(request.method==='GET' && path==='/'){
-      return reply({service:'Ask Dynasty',configured:ready,sharedLimits:!!env.LIMITS});
+      return reply({service:'Ask Dynasty',access:'public',configured:ready,sharedLimits:!!env.LIMITS});
     }
     if(request.headers.get('Origin')!==ORIGIN) return reply({error:'Use Dynasty HQ.'},403);
     headers['Access-Control-Allow-Origin']=ORIGIN;
-    headers['Access-Control-Allow-Headers']='Content-Type, Authorization';
+    headers['Access-Control-Allow-Headers']='Content-Type';
     headers['Access-Control-Allow-Methods']='POST, OPTIONS';
     if(request.method==='OPTIONS') return new Response(null,{status:204,headers});
     if(request.method!=='POST'||!['/plan','/answer'].includes(path)) return reply({error:'Unknown route.'},404);
-    if(!ready) return reply({error:'Ask Dynasty needs both Cloudflare secrets. Check the setup guide.'},503);
-    const auth=request.headers.get('Authorization')||'';
-    if(!await correctCode(auth,code)){
-      return reply({error:'Check the group code and try again.'},401);
-    }
+    // Public requests must always go through the shared daily and monthly counters.
+    if(!ready||!env.LIMITS) return reply({error:'Ask Dynasty needs its API key and usage limits configured.'},503);
     const planning=path==='/plan';
     if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json') return reply({error:'Expected JSON.'},415);
     const max=planning?12000:24000;
@@ -109,7 +91,7 @@ export default {
          (planning?!data.selected:!data.facts)) throw Error();
     }catch{return reply({error:'Please ask a short question.'},400);}
     try{
-      if(!await allow(env.LIMITS)) return reply({error:'Group usage limit reached. Try again later.'},429);
+      if(!await allow(env.LIMITS)) return reply({error:'Shared usage limit reached. Try again later.'},429);
       const result=await ask(env,data,planning);
       return reply(result,result.error?502:200);
     }catch{return reply({error:'Ask Dynasty could not finish. Please try again later.'},503);}

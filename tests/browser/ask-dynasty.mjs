@@ -7,7 +7,6 @@ const base='https://ktgz892ydt-gif.github.io/NCAA-Dynasty/';
 const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
 const plan={kind:'teams',teams:[],category:'',fields:['sos','w'],limit:3,sort:'sos',direction:'desc',
   years:[],filters:[{field:'sos',op:'>',value:'@Western Michigan'},{field:'w',op:'<',value:'@Western Michigan'}]};
-const code='sample-group-code-test';
 try{
   const page=await browser.newPage();
   page.setDefaultTimeout(5000);
@@ -16,9 +15,9 @@ try{
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
     if(url.origin===worker){
-      const headers={'Access-Control-Allow-Origin':new URL(base).origin,'Access-Control-Allow-Headers':'Authorization,Content-Type'};
+      const headers={'Access-Control-Allow-Origin':new URL(base).origin,'Access-Control-Allow-Headers':'Content-Type'};
       if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
-      if(req.headers().authorization!=='Bearer '+code)return route.fulfill({headers,status:401,json:{error:'Check the group code.'}});
+      assert.equal(req.headers().authorization,undefined);
       const body=req.postDataJSON();
       requests.push(body);
       if(url.pathname==='/plan')return route.fulfill({headers,json:{plan}});
@@ -50,18 +49,18 @@ try{
   }
   assert.equal(requests.length,0);
   await page.locator('#ask-open').click();
-  await page.fill('#ask-code','invalid-secret-test');
+  assert.equal(await page.locator('#ask-chat input[type=password]').count(),0);
   const q='How many teams had a tougher SOS and fewer wins than WMU?';
-  await page.fill('#ask-input',q);
+  await page.fill('#ask-input','sk-'+'x'.repeat(25));
   await page.locator('#ask-send').click();
-  await page.getByText('Check the group code.').waitFor();
+  await page.getByText('Please remove the API key from your question.').waitFor();
   assert.equal(requests.length,0);
-  await page.fill('#ask-code',code);
+  await page.fill('#ask-input',q);
   await page.locator('#ask-input').press('Enter');
   await page.locator('.ask-reply').waitFor();
   assert.match(await page.innerText('.ask-reply'),/^70 teams in 2027/);
   assert.equal(requests[1].facts[0].eligible,138);
-  assert.ok(!JSON.stringify(requests).includes(code));
+  assert.deepEqual(Object.keys(requests[0]).sort(),['categories','history','question','selected','years']);
   await save('chat-answer');
   await page.locator('#ask-log summary').click();
   assert.match(await page.innerText('#ask-log'),/70 matches/);
@@ -81,7 +80,10 @@ try{
   assert.equal(await page.locator('.ask-reply').count(),0);
   assert.match(await page.innerText('#ask-year'),/^2026/);
   await page.locator('#ask-reset').click();
-  assert.ok(await page.locator('#ask-code').isVisible());
+  assert.ok(await page.locator('#ask-input').evaluate(e=>e===document.activeElement));
+  assert.equal(await page.locator('#ask-chat input[type=password]').count(),0);
+  await page.locator('#ask-prompts button').first().click();
+  assert.ok(await page.locator('#ask-input').evaluate(e=>e===document.activeElement));
   assert.deepEqual(errors,[]);
-  console.log('Ask Dynasty chat, access, filters, follow-ups, reset and mobile passed.');
+  console.log('Ask Dynasty public chat, filters, follow-ups, reset and mobile passed.');
 }finally{await browser.close();}

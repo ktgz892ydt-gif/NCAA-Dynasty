@@ -100,7 +100,7 @@ async function start(){
     }
     mark();await fromUrl('replace');
     // Keep the dashboard independent of the optional chat.
-    import('./ask.js?v=20261215-1').then(({mountAsk})=>mountAsk({
+    import('./ask.js?v=20261215-2').then(({mountAsk})=>mountAsk({
       seasons,dataset,selected:()=>activeId||manifest.defaultSeason
     })).catch(()=>console.warn('Ask Dynasty is unavailable.'));
   }catch(error){message(`Unable to load seasons. ${error.message}`,start);}
