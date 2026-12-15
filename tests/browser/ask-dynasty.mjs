@@ -21,6 +21,14 @@ try{
       const body=req.postDataJSON();
       requests.push(body);
       if(url.pathname==='/plan')return route.fulfill({headers,json:{plan}});
+      if(body.facts[0].gameSummary&&body.facts.some(f=>f.lookup===2)){
+        const games=body.facts.filter(f=>f.lookup===1);
+        const wins=games.reduce((n,f)=>n+f.gameSummary.wins,0);
+        const losses=games.reduce((n,f)=>n+f.gameSummary.losses,0);
+        const [wm,cm]=body.facts.find(f=>f.lookup===2).rows;
+        const answer=`Western went ${wins}–${losses} on the road across 2026 and 2027. After splitting six road games in 2026, it won all seven in 2027.\n\nWestern also led Central by ${(wm.pyds-cm.pyds).toLocaleString('en-US')} passing yards over those two seasons, ${wm.pyds.toLocaleString('en-US')} to ${cm.pyds.toLocaleString('en-US')}.`;
+        return route.fulfill({headers,json:{answer}});
+      }
       const n=body.facts[0].matched;
       return route.fulfill({headers,json:{answer:n+' teams in '+body.facts[0].year+' had a tougher schedule and fewer wins than Western Michigan.'}});
     }
@@ -157,6 +165,56 @@ try{
   assert.deepEqual(factYears(),['2026']);
   await send(best);
   assert.deepEqual(requests.at(-1).facts,previous);
+  await page.locator('#ask-reset').click();
+  assert.equal(await page.innerText('#ask-brand'),'Powered by AlexGPT');
+  await page.locator('#ask-expand').click();
+  assert.equal(await page.locator('#ask-chat').evaluate(e=>e.clientWidth===window.innerWidth),true);
+  await page.locator('#ask-expand').click();
+  const teamPlan={...plan,teams:['WMU','CMU'],years:['2027'],sort:'pyds',direction:'desc',fields:['pyds'],mode:'overall',yearPhrase:'',filterStage:'season'};
+  plan.queries=[
+    {...teamPlan,kind:'games',teams:['WMU'],matchups:'independent',sort:'wk',fields:['site'],filters:[{field:'site',op:'=',value:'A'}]},
+    teamPlan
+  ];
+  const compound='How did Western do on the road, and how did its passing compare with Central’s?';
+  await send(compound);
+  const answer=requests.at(-1),planner=requests.at(-2);
+  assert.equal(planner.queryVersion,2);
+  assert.ok(planner.teamFields.Passing.patt);
+  assert.equal(answer.facts.filter(f=>f.lookup===1&&f.gameSummary).length,2);
+  assert.ok(answer.facts.find(f=>f.lookup===2).rows[0].pyds>0);
+  assert.ok(answer.facts.every(f=>f.lookup));
+  assert.equal(await page.locator('.ask-tools').count(),1);
+  assert.match(await page.innerText('.ask-reply'),/10–3/);
+  assert.match(await page.innerText('.ask-reply'),/1,912/);
+  await page.mouse.move(0,0);
+  if(process.env.SCREENSHOT_DIR)await page.locator('#ask-chat').screenshot({path:process.env.SCREENSHOT_DIR+'/dialog.png'});
+  await page.locator('#ask-expand').click();
+  await save('fullscreen');
+  await page.locator('#ask-expand').click();
+  await page.setViewportSize({width:390,height:844});
+  await save('mobile-reply');
+  await page.setViewportSize({width:1280,height:840});
+  await page.getByRole('button',{name:'Edit question'}).click();
+  assert.equal(await page.inputValue('#ask-input'),compound);
+  await save('chat-expanded-answer');
+  plan.queries=[{...teamPlan,yearPhrase:'2026',years:['2026']},{...teamPlan,yearPhrase:'2027',years:['2027']}];
+  await send('Compare Western in 2026 to Central in 2027.');
+  assert.deepEqual(factYears(),allYears);
+  assert.equal(requests.at(-1).facts[0].lookup,1);
+  assert.equal(requests.at(-1).facts[1].lookup,2);
+  plan.queries=[];plan.clarification='Which player do you mean?';
+  assert.match(await send('How was he?'),/Which player/);
+  assert.ok(requests.at(-1).history.length>=2);
+  await page.route(worker+'/plan',async route=>{
+    if(route.request().method()==='OPTIONS')return route.fallback();
+    await new Promise(resolve=>setTimeout(resolve,400));await route.abort();
+  });
+  await page.fill('#ask-input','Stop this question');
+  await page.locator('#ask-send').click();
+  await page.locator('#ask-stop').click();
+  await page.getByText(/Stopped. Edit/).waitFor();
+  assert.equal(await page.inputValue('#ask-input'),'Stop this question');
+  assert.equal(await page.locator('#ask-send').isEnabled(),true);
   assert.deepEqual(errors,[]);
   console.log('Ask Dynasty compact start, overall records, year selection, comparisons, reset and mobile passed.');
 }finally{await browser.close();}

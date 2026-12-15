@@ -35,6 +35,32 @@ function teamRows(d,stats){
       const parts=row[k]?.split('-').map(Number);
       row[k+'W']=parts?.[0];row[k+'L']=parts?.[1];
     }
+    for(const k of ['d3c','d3a','d4c','d4a','rza','rzaa','pint','dint','fumrec','twoMade','twoAtt','rztd','rzfg','rztda','rzfga','fumlost']){
+      row[k]=s[k]??v[k]?.v;
+    }
+    for(const down of ['d3','d4']){
+      const rate=per(row[down+'c'],row[down+'a']);
+      if(rate!=null)row[down+'pct']=row[down+'rate']=rate*100;
+    }
+    row.pts=row.pts2=r.pf;
+    row.ptsa=row.ptsa2=r.pa;
+    row.sacks_d=row.sacks;row.dint2=row.dint;row.fd_so=row.fd;
+    row.penypg=per(row.penyds,r.g);
+    row.p2r=per(row.pyds,row.ryds);
+    row.oeff=per(100*r.pf,row.yds);row.deff=per(100*r.pa,row.ydsa);
+    if(Number.isFinite(s.rztd)&&Number.isFinite(s.rzfg))row.rzs=s.rztd+s.rzfg;
+    if(Number.isFinite(s.rztda)&&Number.isFinite(s.rzfga))row.rzsa=s.rztda+s.rzfga;
+    for(const [made,attempts,key] of [['rzs','rza','rzpct'],['rzsa','rzaa','rzpcta']]){
+      const rate=per(row[made],row[attempts]);
+      if(rate!=null)row[key]=rate*100;
+    }
+    row.rzrate=row.rzpct;
+    // Derive additional fields from published dashboard metadata, including sparse stats.
+    for(const {key,fmt} of d.statMeta){
+      if(row[key]!=null)continue;
+      const value=v[key]?.v;
+      row[key]=fmt==='pct'&&Number.isFinite(value)?100*value:value;
+    }
     return row;
   });
   for(const field of ['srs','sos','mov','adjo','adjd']){
@@ -49,26 +75,33 @@ function teamRows(d,stats){
   return rows;
 }
 
-function games(d,team){
+function games(d,team,ratings){
   if(!team)throw Error('Which team’s schedule should I check?');
   const short=Object.keys(d.canon).find(k=>d.canon[k]===team);
   const schedule=short?d.schedules[short]:d.scoreboard.filter(g=>g.a===team||g.h===team).map(g=>{
     const home=g.h===team,opp=home?g.a:g.h,site=g.n?'N':home?'H':'A';
-    const rank=d.ratings.find(r=>r.t===opp)?.footrank,cut=d.quadMethod?.cut_points?.[site];
+    const rank=ratings.get(opp)?.footrank,cut=d.quadMethod?.cut_points?.[site];
     const quad=!rank?'NF':!cut?null:rank<=cut.q1_max?'Q1':rank<=cut.q2_max?'Q2':rank<=cut.q3_max?'Q3':'Q4';
-    return {wk:g.wk,opp,site,pf:home?g.hs:g.as,pa:home?g.as:g.hs,oppFoot:rank,quad,
+    return {wk:g.wk,opp,site,ot:g.ot,pf:home?g.hs:g.as,pa:home?g.as:g.hs,oppFoot:rank,quad,
       q1a:!!rank&&rank<=d.quadMethod?.elite_cut_points?.[site]?.q1a_max};
   });
   return schedule.map(g=>({team,opponent:g.opp,site:g.site,wk:g.wk,pf:g.pf,pa:g.pa,mov:g.pf-g.pa,
+    margin:Math.abs(g.pf-g.pa),oppSrs:g.oppSrs??ratings.get(g.opp)?.srs,ot:g.ot==null?null:g.ot?'yes':'no',
     result:g.pf>g.pa?'W':g.pf<g.pa?'L':'T',quad:g.quad,q1a:g.q1a?'yes':'no',oppFoot:g.oppFoot,
     bubblePct:g.bubbleWinProb==null?null:g.bubbleWinProb*100,wapb:g.wapb}));
 }
 
 class MissingSeasonData extends Error {}
 
-function select(d,p,stats){
+function select(d,p,stats,combined){
   const year=String(d.season);
-  if(p.kind==='guide')return {year,terms,cutoffs:d.quadMethod?.cut_points,elite:d.quadMethod?.elite_cut_points};
+  if(p.kind==='guide'){
+    const topics={coverage:d.metadata.coverage,foot:d.footMethod,sos:d.sosMethod,wapb:d.wapbMethod,
+      sor:{method:d.sorMethod?.method,benchmark:d.sorMethod?.benchmark,assumptions:d.sorMethod?.assumptions},
+      quad:d.quadMethod,efficiency:d.effMethod,av:{status:d.avNotes?.status,inputs:d.avNotes?.inputs}};
+    const methods=Object.fromEntries(p.fields.map(normal).filter(k=>Object.hasOwn(topics,k)).map(k=>[k,topics[k]]));
+    return {year,terms,methods,cutoffs:d.quadMethod?.cut_points,elite:d.quadMethod?.elite_cut_points};
+  }
   const aliases=new Map(d.ratings.map(r=>[normal(r.t),r.t]));
   for(const t of d.teamConfig)for(const a of [t.short,t.id,t.name.split(' ')[0]])aliases.set(normal(a),t.canonical);
   function school(s){
@@ -76,7 +109,25 @@ function select(d,p,stats){
     if(!t)throw Error('I could not match that school. Try its full name.');
     return t;
   }
-  const teams=p.teams.map(school);
+  const teams=[...new Set(p.teams.map(school))];
+  if(p.kind==='programs'||p.kind==='leaders'){
+    const programs=p.kind==='programs';
+    let rows,scope;
+    if(programs){
+      scope='Published program summaries and recorded personnel';
+      rows=d.teamConfig.map(t=>({team:t.canonical,summary:d.summaries?.find(r=>r.teamId===t.id)?.text,
+        quarterbacks:d.qbRoom?.[t.short]?.join(', '),kicker:d.specialists?.[t.short]?.K,punter:d.specialists?.[t.short]?.P,
+        bowl:d.values[t.short]?.bowl?.v,confchamp:d.values[t.short]?.confchamp?.v,cfp:d.values[t.short]?.cfp?.v}));
+    }else{
+      const key=Object.keys(d.nationalLeaders||{}).find(k=>normal(k)===normal(p.category));
+      if(!key)throw new MissingSeasonData('No published team leaderboard for '+p.category+' in '+year+'.');
+      const meta=d.statMeta.find(m=>m.key===key);
+      scope='Published national leaders only · '+(meta?.pick||key);
+      rows=d.nationalLeaders[key].map(r=>({team:r.t,rank:r.rank,value:meta?.fmt==='pct'&&Number.isFinite(r.v)?r.v*100:r.v}));
+    }
+    if(teams.length)rows=rows.filter(r=>teams.includes(r.team));
+    return {year,scope,teams,rows,available:rows.length,eligible:rows.length,filters:[],sort:null};
+  }
   const players=p.kind==='players',schedule=p.kind==='games';
   const category=p.category.toUpperCase(),block=players&&d.playerLeaders[category];
   let rows,base,scope;
@@ -87,20 +138,27 @@ function select(d,p,stats){
     scope=category+' · captured players only. '+rows.filter(r=>!r.team).length+' rows lack schools.';
     if(year==='2027'&&['BLOCKING','KICK RETURN'].includes(category))scope+=' Possible transcription errors or duplicates.';
   }else if(schedule){
-    if(teams.length>2)throw Error('Ask for one schedule or two head-to-head teams.');
-    rows=games(d,teams[0]);base=['team','opponent','wk','site','pf','pa','result'];scope='Schedules';
+    const ratings=new Map(d.ratings.map(r=>[r.t,r]));
+    const h2h=p.matchups==='headToHead'||(!p.matchups&&teams.length===2);
+    if(h2h&&teams.length<2)throw Error('Which teams should I compare head-to-head?');
+    const focus=teams.length?teams:d.ratings.filter(r=>!r.syn).map(r=>r.t);
+    // A game has two perspectives. Keep one for a head-to-head series.
+    rows=focus.flatMap((team,i)=>games(d,team,ratings).filter(g=>!h2h||focus.indexOf(g.opponent)>i));
+    if(h2h&&!rows.length)return {year,scope:'No regular-season meeting',teams,rows,available:0,eligible:0,filters:[],sort:null};
+    base=['team','opponent','wk','site','pf','pa','result'];
+    scope=h2h?'Head-to-head games':focus.length>1?'Team games (one row per team perspective)':'Schedules';
   }else if(p.kind==='teams'){
     rows=teamRows(d,stats);base=['team','record'];scope='FBS teams';
   }else throw Error('Try a team, schedule or player question.');
   if(!rows.length)throw new MissingSeasonData('No recorded rows for that category in '+year+'.');
-  const keys=new Map(Object.keys(rows[0]).map(k=>[k.replace(/\s/g,'').toLowerCase(),k]));
+  const keys=new Map([...new Set(rows.flatMap(row=>Object.keys(row)))].map(k=>[k.replace(/\s/g,'').toLowerCase(),k]));
   const field=s=>{
     const k=keys.get(s.replace(/\s/g,'').toLowerCase());
     if(!k)throw new MissingSeasonData('That statistic isn’t available in this view for '+year+'. Try a different measure.');
     return k;
   };
   const sort=p.sort?field(p.sort.replace(/^delta:/,'')):null;
-  const filters=p.filters.map(({field:key,op,value})=>{
+  const filters=(combined?[]:p.filters).map(({field:key,op,value})=>{
     const k=field(key);
     if(!Object.hasOwn(checks,op))throw Error('Try a simpler comparison.');
     const ref=value.startsWith('@')?school(value.slice(1)):null;
@@ -108,14 +166,14 @@ function select(d,p,stats){
     if(v==null||(ref&&p.kind!=='teams'))throw new MissingSeasonData('The comparison value is missing for '+year+'.');
     return {k,op,v,ref};
   });
-  const fields=[...new Set([...base,...p.fields.map(field),sort,...filters.map(f=>f.k)].filter(Boolean))];
+  const fields=[...new Set([...base,...p.fields.map(field),sort,...p.filters.map(f=>field(f.field))].filter(Boolean))];
   if(p.kind==='teams'&&!teams.length){
     const partial=fields.filter(k=>rows.some(r=>r[k]==null));
     if(partial.length)scope+=' · partial coverage for '+partial.join(', ');
   }
-  const restricted=rows.filter(r=>schedule?(!teams[1]||teams[1]===r.opponent):
+  const restricted=rows.filter(r=>schedule||
     (!teams.length||teams.includes(r.team))&&(!players||normal(r.name).includes(normal(p.player))));
-  const eligible=restricted.filter(r=>(!sort||r[sort]!=null)&&filters.every(f=>r[f.k]!=null));
+  const eligible=restricted.filter(r=>combined||(!sort||r[sort]!=null)&&filters.every(f=>r[f.k]!=null));
   const matched=eligible.filter(r=>filters.every(({k,v,op})=>{
     const a=r[k];
     if(typeof a==='number')return String(v).trim()!==''&&Number.isFinite(Number(v))&&checks[op](a,Number(v));
@@ -123,22 +181,54 @@ function select(d,p,stats){
   }));
   if(!eligible.length && restricted.length)throw new MissingSeasonData('No recorded values for that comparison in '+year+'.');
   const projected=matched.map(r=>Object.fromEntries(fields.map(k=>[k,r[k]??null])));
-  return {year,scope,teams,fields,sort,direction:p.direction,filters,available:restricted.length,eligible:eligible.length,rows:projected};
+  const result={year,scope,teams,fields,sort,direction:p.direction,filters,available:restricted.length,eligible:eligible.length,rows:projected};
+  if(p.summarize?.length&&!combined){
+    result.summary={};
+    for(const key of p.summarize.slice(0,8)){
+      const k=field(key),values=matched.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);
+      const n=values.length,sum=values.reduce((a,b)=>a+b,0);
+      result.summary[k]=n?{n,sum:round(sum),mean:round(sum/n),min:round(values[0]),max:round(values.at(-1)),
+        median:round((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2)}:{n:0};
+    }
+  }
+  if(schedule){
+    result.gameSummary=gameSummary(matched);
+    result.gameSummary.distinctGames=new Set(matched.map(g=>JSON.stringify([g.wk,...[g.team,g.opponent].sort()]))).size;
+  }
+  return result;
+}
+
+function gameSummary(rows){
+  const summary={wins:0,losses:0,ties:0,pointsFor:0,pointsAgainst:0};
+  const byTeam=new Map();
+  for(const r of rows){
+    const outcome=r.result==='W'?'wins':r.result==='L'?'losses':'ties';
+    summary[outcome]++;summary.pointsFor+=r.pf;summary.pointsAgainst+=r.pa;
+    if(!byTeam.has(r.team))byTeam.set(r.team,{team:r.team,wins:0,losses:0,ties:0});
+    byTeam.get(r.team)[outcome]++;
+  }
+  if(byTeam.size>1&&byTeam.size<=15)summary.byTeam=[...byTeam.values()];
+  return summary;
 }
 
 // Combine team records and requested metrics before applying any row limit.
 // FOOT is standardized within each season. Average its scores, never sum ranks.
-const totals=new Set('pf pa yds ydsa pyds pydsa ryds rydsa ptd rtd sacks fd pen penyds take give todiff tfl'.split(' '));
+const totals=new Set('q1aW q1aL q1W q1L q2W q2L q3W q3L q4W q4L qnfW qnfL sacks_d twoMade twoAtt rztd rzfg rztda rzfga fumlost sackstaken pf pa yds ydsa pyds pydsa ryds rydsa ptd rtd sacks fd pen penyds take give todiff tfl'.split(' '));
 const means=new Set('ppg papg ydsPg ydsaPg pydsPg pydsaPg rydsPg rydsaPg foot footrank srs sos sor mov wapb wapbRank adjo adjd adjem elo bt g2 srsRank sosRank movRank adjoRank adjdRank'.split(' '));
-function overallKey(k){
-  if(k==='record')return 'winpct';
-  if(means.has(k))return 'avg_'+k;
-  if(totals.has(k)||['w','l','g','winpct'].includes(k))return k;
-  return null;
-}
-
-function overallTeams(results){
+function overallTeams(results,plan,metadata){
+  const counts=new Set(totals),averages=new Set(means);
+  for(const {key,fmt} of metadata){
+    if(fmt==='int')counts.add(key);
+    else if(!['record','text'].includes(fmt)&&!counts.has(key)&&key!=='winpct')averages.add(key);
+  }
+  function overallKey(k){
+    if(k==='record')return 'winpct';
+    if(averages.has(k))return 'avg_'+k;
+    if(counts.has(k)||['w','l','g','winpct'].includes(k))return k;
+    return null;
+  }
   const first=results[0], groups=new Map();
+  if(first.sort&&!overallKey(first.sort))return null;
   for(const {rows} of results)for(const row of rows){
     if(!groups.has(row.team))groups.set(row.team,[]);
     groups.get(row.team).push(row);
@@ -154,26 +244,40 @@ function overallTeams(results){
     row.g=row.w+row.l;
     row.winpct=per(row.w,row.g)*100;
     for(const field of first.fields){
-      if(!means.has(field)&&!totals.has(field))continue;
+      if(/^q(?:1a|[1-4]|nf)$/.test(field)&&entries.every(e=>/^\d+-\d+$/.test(e[field]))){
+        row[field]=[0,1].map(i=>entries.reduce((n,e)=>n+Number(e[field].split('-')[i]),0)).join('-');
+        continue;
+      }
+      if(!averages.has(field)&&!counts.has(field))continue;
       const values=entries.map(e=>e[field]);
       if(!values.every(Number.isFinite)||entries.length!==results.length)continue;
       const sum=values.reduce((a,b)=>a+b,0);
-      row[overallKey(field)]=means.has(field)?sum/values.length:sum;
+      row[overallKey(field)]=averages.has(field)?sum/values.length:sum;
     }
     rows.push(row);
   }
   const sort=overallKey(first.sort);
-  const eligible=rows.filter(r=>!sort||Number.isFinite(r[sort]));
+  const filters=plan.filterStage==='combined'?plan.filters.map(({field,op,value})=>{
+    const k=overallKey(first.fields.find(f=>normal(f)===normal(field)));
+    if(!k||!Object.hasOwn(checks,op))throw Error('That filter needs a season-level comparison.');
+    const ref=value.startsWith('@')?value.slice(1):null;
+    const v=ref?rows.find(r=>normal(r.team)===normal(ref))?.[k]:Number(value);
+    if(!Number.isFinite(v))throw Error('The combined comparison value is missing.');
+    return {k,op,v,ref};
+  }):[];
+  const eligible=rows.filter(r=>(!sort||Number.isFinite(r[sort]))&&filters.every(f=>Number.isFinite(r[f.k])));
   if(!eligible.length)return null;
   return {year:results.map(r=>r.year).join(', '),scope:'Overall regular season · avg = mean of season values'+(eligible.length<rows.length?' · partial coverage for '+first.sort:''),
-    sort,direction:first.direction,filters:[],available:rows.length,eligible:eligible.length,rows:eligible};
+    sort,direction:first.direction,filters,available:rows.length,eligible:eligible.length,
+    rows:eligible.filter(r=>filters.every(f=>checks[f.op](r[f.k],f.v)))};
 }
 
 export function query(plan,inputs,{overall=false,change=!overall}={}){
   // The planner sometimes interprets "best so far" as improvement. Only a
   // request for change may collapse two seasons into a previous/current pair.
   if(plan.sort.startsWith('delta:')&&!change)plan={...plan,sort:plan.sort.slice(6)};
-  const combine=overall&&inputs.length>1&&plan.kind==='teams'&&!plan.filters.length;
+  const combined=overall&&inputs.length>1&&plan.kind==='teams'&&plan.filterStage==='combined'&&plan.filters.length>0;
+  const combine=overall&&inputs.length>1&&plan.kind==='teams'&&(!plan.filters.length||combined);
   if(combine){
     const fields=new Set(plan.fields);
     if(['foot','footrank'].includes(plan.sort.toLowerCase())||plan.fields.some(f=>/^foot(rank)?$/i.test(f))){
@@ -182,7 +286,7 @@ export function query(plan,inputs,{overall=false,change=!overall}={}){
     plan={...plan,fields:[...fields]};
   }
   const results=inputs.map(({season,stats={}})=>{
-    try{return select(season,plan,stats);}
+    try{return select(season,plan,stats,combined);}
     catch(error){
       if(!(error instanceof MissingSeasonData)||inputs.length===1||plan.sort.startsWith('delta:'))throw error;
       return {year:String(season.season),unavailable:error.message,eligible:0,available:0,rows:[]};
@@ -190,16 +294,19 @@ export function query(plan,inputs,{overall=false,change=!overall}={}){
   });
   if(plan.kind==='guide')return results;
   if(plan.sort.startsWith('delta:')){
-    if(plan.kind!=='teams'||results.length!==2)throw Error('Pick two seasons to compare changes for one team statistic.');
-    const [a,b]=results,k=b.sort,byTeam=new Map(a.rows.map(r=>[r.team,r[k]]));
+    if(plan.kind!=='teams'||results.length<2)throw Error('Pick at least two seasons to compare changes for one team statistic.');
+    const a=results[0],b=results.at(-1),k=b.sort,byTeam=new Map(a.rows.map(r=>[r.team,r[k]]));
     b.rows=b.rows.filter(r=>Number.isFinite(byTeam.get(r.team))&&Number.isFinite(r[k]))
       .map(r=>({...r,previous:byTeam.get(r.team),change:r[k]-byTeam.get(r.team)}));
-    b.sort='change';b.previousYear=a.year;b.eligible=b.rows.length;results.shift();
+    b.sort='change';b.previousYear=a.year;b.eligible=b.rows.length;results.splice(0,results.length-1);
   }
-  if(combine&&results.length>1&&results.every(r=>!r.unavailable)&&
-    (!results[0].sort||overallKey(results[0].sort))){
-    const summary=overallTeams(results);
+  if(combine&&results.length>1&&results.every(r=>!r.unavailable)){
+    const summary=overallTeams(results,plan,inputs[0].season.statMeta);
     if(summary)results.unshift(summary);
+  }
+  if(combined){
+    if(!results[0].filters?.length)throw Error('That combined filter needs complete values for the requested seasons.');
+    results.splice(1);
   }
   // Keep every named program available as evidence even for a top-one question.
   const limit=Math.min(15,Math.max(1,plan.limit||5,combine?plan.teams.length:0));
