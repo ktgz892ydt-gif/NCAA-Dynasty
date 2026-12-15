@@ -1,4 +1,4 @@
-import {query} from './ask-data.js?v=20261215-1';
+import {query} from './ask-data.js?v=20261215-4';
 
 const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
 const $=id=>document.getElementById('ask-'+id);
@@ -11,6 +11,7 @@ function showSources(facts){
   const detail=document.createElement('details');
   detail.append(text('summary','Show data'));
   for(const f of facts){
+    if(f.unavailable){detail.append(text('p',f.unavailable));continue;}
     if(f.terms){detail.append(text('p',f.year+' · Dynasty metric definitions'));continue;}
     const year=f.previousYear?f.previousYear+' → '+f.year:f.year;
     detail.append(text('b',year+' · '+f.scope));
@@ -38,7 +39,7 @@ function seasonChoice(question,years){
 export function mountAsk({seasons,dataset}){
   const dialog=$('chat'),input=$('input'),log=$('log'),scroll=$('scroll');
   const history=[],extra=new Map(),years=seasons.map(s=>s.id);
-  let pending=null,conversationYears=[],waitingForYear='';
+  let pending=null,nextYears=null;
   $('launch').hidden=false;
   const bottom=()=>{scroll.scrollTop=scroll.scrollHeight;};
   const status=s=>{$('status').textContent=s;bottom();};
@@ -48,8 +49,8 @@ export function mountAsk({seasons,dataset}){
   }
   function reset(){
     pending?.abort();pending=null;busy(false);
-    history.length=0;conversationYears=[];waitingForYear='';input.value='';
-    log.replaceChildren();$('intro').hidden=false;
+    history.length=0;nextYears=null;input.value='';
+    log.replaceChildren();
     status('');input.focus();
   }
   $('reset').onclick=reset;
@@ -74,16 +75,6 @@ export function mountAsk({seasons,dataset}){
   dialog.addEventListener('close',()=>{
     pending?.abort();pending=null;busy(false);status('');$('open').focus({preventScroll:true});
   });
-  const samples=[
-    `Who led the country in passing yards in ${years[0]}?`,
-    years.length>1 ? 'Compare Western’s FOOT rank across all seasons.' : 'How many games did Western win in '+years[0]+'?',
-    'What does WAPB mean?'
-  ];
-  for(const sample of samples){
-    const b=text('button',sample);b.type='button';
-    b.onclick=()=>{input.value=sample;input.focus();};
-    $('prompts').append(b);
-  }
   input.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit();}
   };
@@ -101,7 +92,7 @@ export function mountAsk({seasons,dataset}){
     const you=text('p',question);you.className='ask-you';
     const reply=text('div',answer);reply.className='ask-reply';
     if(facts)reply.append(showSources(facts));
-    log.append(you,reply);$('intro').hidden=true;input.value='';
+    log.append(you,reply);input.value='';
     history.push({question,answer:answer.slice(0,650)});
     status('');scroll.scrollTop=you.offsetTop-12;
   }
@@ -117,20 +108,23 @@ export function mountAsk({seasons,dataset}){
       status('Available seasons: '+years.join(', ')+'.');return;
     }
     const onlyYear=named.length && !message.replace(/\b(?:the|in|for|seasons?|years?|please|and|all|both|every|latest|most recent|current|this|20\d{2})\b|[\s,.!?&-]/gi,'');
-    if(onlyYear&&!waitingForYear&&!history.length){
-      conversationYears=named;
+    if(onlyYear&&!history.length){
+      nextYears=named;
       exchange(message,'What would you like to know about '+named.join(' and ')+'?');
       return;
     }
-    // Preserve the original question when a season is supplied in a second turn.
-    const combined=waitingForYear+' ('+named.join(', ')+')';
-    const question=onlyYear&&waitingForYear&&combined.length<=500 ? combined : message;
-    const scope=named.length?named:conversationYears;
+    // A year sent on its own scopes the next question. History supplies topics, not defaults.
+    const scope=named.length?named:nextYears||years;
+    const entries=seasons.filter(s=>scope.includes(s.id));
+    const byYear=/\b(?:by (?:year|season)|each (?:year|season)|year[- ](?:over|by)[- ]year|season[- ]by[- ]season|single[- ]season)\b/i.test(message);
+    const overall=scope.length>1 && !byYear && (!named.length||named===years||/\boverall\b/i.test(message));
+    const suffix=overall?' (overall across '+scope.join(', ')+')':'';
+    const question=message.length+suffix.length<=500 ? message+suffix : message;
     const request=new AbortController();
     const {signal}=request;
     pending=request;busy(true);status('Reading your question…');
-    // The deployed Worker requires a nonempty selected field, even for definitions.
-    const context={question,selected:scope.join(', ')||'unspecified',history:history.slice(-2)};
+    const selected=scope.length===years.length&&years.length>1?'all seasons':scope.join(', ');
+    const context={question,selected,history:history.slice(-2)};
     async function post(route,payload){
       signal.throwIfAborted();
       const result=await fetch(worker+'/'+route,{method:'POST',signal,credentials:'omit',redirect:'error',
@@ -145,7 +139,7 @@ export function mountAsk({seasons,dataset}){
     const timeout=setTimeout(()=>request.abort('timeout'),65000);
     try{
       const categories={};
-      for(const entry of seasons.filter(s=>!scope.length||scope.includes(s.id))){
+      for(const entry of entries){
         const season=await dataset(entry);
         signal.throwIfAborted();
         for(const [key,block] of Object.entries(season.playerLeaders||{})){
@@ -155,23 +149,11 @@ export function mountAsk({seasons,dataset}){
       const {plan}=await post('plan',{years,categories});
       signal.throwIfAborted();
       let answer=plan.clarification,facts;
-      // A planner guess must never silently choose a year for a new conversation.
-      if(!scope.length && plan.kind!=='guide' && (plan.kind!=='clarify'||/season|year|20\d{2}/i.test(answer))){
-        waitingForYear=question;
-        const choices=years.length>1 ? years.join(', ')+' or all seasons' : years[0];
-        exchange(message,'Which season should I check — '+choices+'?');
-        return;
-      }
-      let requested=scope;
       if(plan.kind!=='clarify'){
         status('Checking the season data…');
-        if(!scope.length)requested=years; // A definition applies across seasons.
-        else if(!named.length&&plan.years.length)requested=plan.years;
-        const entries=seasons.filter(s=>requested.includes(s.id));
-        if(new Set(requested).size!==entries.length)throw Error('Available seasons: '+years.join(', ')+'.');
         const data=await Promise.all(entries.map(load));
         signal.throwIfAborted();
-        facts=query(plan,data);
+        facts=query(plan,data,{overall});
         while(JSON.stringify(facts).length>15500 && facts.some(f=>f.rows?.length>1)){
           for(const f of facts)if(f.rows?.length>1)f.rows.pop();
         }
@@ -180,9 +162,7 @@ export function mountAsk({seasons,dataset}){
       }
       signal.throwIfAborted();
       if(!answer)throw Error('Please rephrase that question.');
-      if(facts&&plan.kind!=='guide')conversationYears=requested;
-      else if(named.length)conversationYears=named;
-      waitingForYear='';
+      nextYears=null;
       exchange(message,answer,facts);
     }catch(err){
       if(pending!==request)return;

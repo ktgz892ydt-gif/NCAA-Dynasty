@@ -21,7 +21,18 @@ assert.equal(select({kind:'games',teams:['Western'],fields:['wapb'],sort:'wapb'}
 assert.equal(select({kind:'games',teams:['Central','Western'],fields:['q1a'],sort:'wk'}).rows[0].q1a,'yes');
 assert.equal(select({kind:'games',teams:['LSU'],sort:'wk',fields:['quad']}).matched,12);
 assert.throws(()=>select({teams:['Unknown']}));assert.throws(()=>select({fields:['constructor']}));
-console.log('Season queries passed.');
+const overall=changes=>query({...base,fields:['w','l'],sort:'w',...changes},seasons,{overall:true});
+const records=overall({teams:['WMU']});
+assert.deepEqual(records.map(r=>r.rows[0].record),['20-4','9-3','11-1']);
+assert.equal(records[0].rows[0].winpct,83.3333);
+assert.equal(overall({teams:['CMU','WMU'],limit:1})[0].rows[0].team,'Central Michigan');
+assert.equal(overall({sort:'foot',fields:['foot']}).length,2);
+assert.equal(overall({filters:[{field:'w',op:'>',value:'10'}]}).length,2);
+assert.equal(overall({kind:'players',category:'PASSING',fields:['YARDS'],sort:'YARDS'}).length,2);
+const forcedFumbles=overall({kind:'players',category:'DEFENSE',fields:['FFUMB'],sort:'FFUMB'});
+assert.match(forcedFumbles[0].unavailable,/2026/);
+assert.ok(forcedFumbles[1].matched>0);
+console.log('Season queries and overall team records passed.');
 
 const db=new DatabaseSync(':memory:');
 const env={OPENAI_API_KEY:'fake-key',LIMITS:{

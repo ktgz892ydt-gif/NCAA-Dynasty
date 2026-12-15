@@ -37,8 +37,8 @@ try{
   await page.locator('#ask-open').click();
   assert.equal(await page.inputValue('#ask-input'),'');
   assert.ok(await page.locator('#ask-input').evaluate(e=>e===document.activeElement));
-  await page.locator('#ask-prompts button').first().click();
-  assert.match(await page.inputValue('#ask-input'),/2026/);
+  assert.equal(await page.locator('#ask-intro,#ask-prompts').count(),0);
+  assert.ok(await page.locator('#ask-chat').evaluate(el=>el.clientHeight<300));
   await page.locator('#ask-close').click();
   await page.locator('#theme').click();
   for(const width of [320,390,1280]){
@@ -65,18 +65,23 @@ try{
     await page.locator('.ask-reply').nth(count).waitFor();
     return page.locator('.ask-reply').last().innerText();
   }
-  // A planner guess cannot silently pick the open tab.
+  // A year guessed by the planner must not restrict overall questions.
+  const allYears=['2026','2027'];
+  const factYears=()=>requests.at(-1).facts.map(f=>f.year);
   plan.years=['2027'];
-  assert.match(await send(q),/Which season.*2026.*2027/);
-  assert.equal(requests.length,1);
-  assert.equal(requests[0].selected,'unspecified');
-  assert.deepEqual(Object.keys(requests[0]).sort(),['categories','history','question','selected','years']);
+  await send(q);
+  assert.equal(requests.length,2);
+  assert.equal(requests[0].selected,'all seasons');
+  assert.deepEqual(factYears(),allYears);
+  assert.equal(requests[1].facts[1].matched,70);
+  assert.ok(await page.locator('#ask-chat').evaluate(el=>el.clientHeight>300));
+  await save('chat-overall');
   assert.match(await send('2027'),/^70 teams in 2027/);
-  assert.equal(requests[1].selected,'2027');
-  assert.ok(requests[1].question.includes(q));
-  assert.equal(requests[2].facts[0].eligible,138);
+  assert.equal(requests[2].selected,'2027');
+  assert.deepEqual(factYears(),['2027']);
+  assert.equal(requests[3].facts[0].eligible,138);
   await save('chat-answer');
-  await page.locator('#ask-log summary').click();
+  await page.locator('#ask-log summary').last().click();
   assert.match(await page.innerText('#ask-log'),/70 matches/);
   // Explicit year wins over stale model output. Use the corresponding player schema.
   await send('And in 2026?');
@@ -86,7 +91,7 @@ try{
   await page.fill('#ask-input','What about 2028?');
   await page.locator('#ask-send').click();
   await page.getByText('Available seasons: 2026, 2027.').waitFor();
-  assert.equal(requests.length,5);
+  assert.equal(requests.length,6);
   await page.locator('#ask-close').click();
   await page.locator('#season-2026').click();
   await page.waitForURL('**season=2026**');
@@ -94,8 +99,8 @@ try{
   assert.equal(await page.locator('.ask-reply').count(),3);
   plan.years=[];
   await send('What about Central?');
-  assert.equal(requests.at(-2).selected,'2026');
-  assert.equal(requests.at(-1).facts[0].year,'2026');
+  assert.equal(requests.at(-2).selected,'all seasons');
+  assert.deepEqual(factYears(),allYears);
   await page.locator('#ask-reset').click();
   assert.equal(await page.locator('.ask-reply').count(),0);
   assert.ok(await page.locator('#ask-input').evaluate(e=>e===document.activeElement));
@@ -114,15 +119,19 @@ try{
   await send('What is FOOT?');
   assert.ok(requests.at(-1).facts.every(f=>f.terms.FOOT));
   plan.kind='teams';
-  assert.match(await send('Who passed for 2000 yards?'),/Which season/);
-  await send('2026');
-  assert.equal(requests.at(-1).facts[0].year,'2026');
-  await page.locator('#ask-reset').click();
-  plan.kind='clarify';plan.clarification='Which year?';
-  assert.match(await send(q),/Which season/);
-  plan.kind='teams';
-  await send('both');
-  assert.deepEqual(requests.at(-1).facts.map(f=>f.year),['2026','2027']);
+  await send('Who passed for 2000 yards?');
+  assert.deepEqual(factYears(),allYears);
+  Object.assign(plan,{teams:['WMU'],fields:['w','l'],sort:'w',filters:[]});
+  await send('What is Western’s record?');
+  assert.equal(requests.at(-1).facts[0].rows[0].record,'20-4');
+  await page.locator('#ask-log summary').last().click();
+  assert.match(await page.innerText('#ask-log'),/record 20-4/);
+  await send('And in 2026?');
+  assert.deepEqual(factYears(),['2026']);
+  await send('What about overall?');
+  assert.equal(requests.at(-1).facts[0].rows[0].record,'20-4');
+  await send('What was their record each year?');
+  assert.deepEqual(factYears(),allYears);
   assert.deepEqual(errors,[]);
-  console.log('Ask Dynasty neutral start, clarification, year selection, comparisons, reset and mobile passed.');
+  console.log('Ask Dynasty compact start, overall records, year selection, comparisons, reset and mobile passed.');
 }finally{await browser.close();}

@@ -383,13 +383,11 @@ body:has(#ask-chat[open]){overflow:hidden}
 #ask-reset{font-size:13px;color:var(--ink2);min-height:44px;margin-left:auto;text-decoration:underline;text-underline-offset:3px}
 #ask-scroll{position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
   padding:18px 16px;background:var(--plane);font-size:14px;overflow-wrap:anywhere}
-#ask-intro h3{font-size:18px;margin:0;letter-spacing:-.02em}
-#ask-intro p{margin:5px 0 14px;color:var(--ink2)}
-#ask-prompts{display:grid;gap:7px}
-#ask-prompts button{font-size:14px;border-radius:12px;background:var(--surface);border:1px solid var(--grid);
-  padding:10px 12px;text-align:left;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:9px}
-#ask-prompts button::after{content:'↗';color:var(--ink2)}
-#ask-prompts button:hover{border-color:var(--ink2)}
+#ask-chat:has(#ask-log:empty){height:auto}
+#ask-chat:has(#ask-log:empty) #ask-scroll{flex:0 1 auto;padding:0 16px}
+#ask-chat:has(#ask-log:empty) #ask-form{border-top:0}
+#ask-chat:has(#ask-log:empty) #ask-reset,#ask-status:empty{display:none}
+#ask-chat:has(#ask-log:empty) #ask-close{margin-left:auto}
 #ask-form{padding:12px 15px;border-top:1px solid var(--grid)}
 .ask-compose{border:1px solid var(--axis);border-radius:12px;width:100%;color:var(--ink);background:var(--surface)}
 .ask-compose{display:flex;align-items:center;padding:7px;gap:6px}
