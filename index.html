@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dynasty HQ</title><link rel="stylesheet" href="assets/styles.css?v=20261214-2"></head>
+<title>Dynasty HQ</title><link rel="stylesheet" href="assets/styles.css?v=20261215-1"></head>
 <body>
 <header class="wrap shell">
   <div class="topbar"><h1>Dynasty HQ</h1><button class="ghost" id="theme" type="button">◐ Theme</button></div>
@@ -144,6 +144,37 @@
 </dialog>
 
 </template>
+<aside id="ask-launch" hidden aria-label="Ask Dynasty">
+  <div id="ask-tip"><button id="ask-greet" type="button">How did your team stack up?</button><button id="ask-dismiss" type="button" aria-label="Dismiss greeting">×</button></div>
+  <button id="ask-open" type="button" aria-haspopup="dialog" aria-controls="ask-chat">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+      <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M8 9h8M8 13h5"/>
+    </svg>Ask Dynasty
+  </button>
+</aside>
+<dialog id="ask-chat" aria-labelledby="ask-title">
+  <header><div><h2 id="ask-title">Ask Dynasty</h2><span id="ask-year"></span></div>
+    <button type="button" id="ask-reset">Reset</button><button type="button" id="ask-close" aria-label="Close chat">×</button>
+  </header>
+  <div id="ask-scroll">
+    <section id="ask-intro"><h3>What do you want to know?</h3>
+      <p>Ask about a team, a player or a matchup. Name a season to switch years.</p>
+      <div id="ask-prompts"></div>
+    </section>
+    <div id="ask-log" role="log" aria-label="Conversation"></div>
+    <div id="ask-status" role="status"></div>
+  </div>
+  <form id="ask-form" method="dialog">
+    <label id="ask-lock">Group access code
+      <input id="ask-code" type="password" autocomplete="off" required minlength="16" maxlength="128" placeholder="Enter your group’s code">
+    </label>
+    <div class="ask-compose">
+      <textarea id="ask-input" aria-label="Question" rows="2" maxlength="500" placeholder="Ask about the season…" required></textarea>
+      <button type="submit" aria-label="Send question" id="ask-send">↑</button>
+    </div>
+    <small>Questions and relevant stats go to OpenAI. Check the data behind answers.</small>
+  </form>
+</dialog>
 <noscript><p>This dashboard requires JavaScript to load season data.</p></noscript>
-<script type="module" src="assets/app.js?v=20261214-2"></script>
+<script type="module" src="assets/app.js?v=20261215-1"></script>
 </body></html>

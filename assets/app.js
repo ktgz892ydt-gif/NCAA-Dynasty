@@ -99,6 +99,10 @@ async function start(){
       const b=document.createElement('button');b.type='button';b.className='season-tab';b.id='season-'+entry.id;b.dataset.season=entry.id;b.textContent=entry.label;b.setAttribute('role','tab');b.setAttribute('aria-controls','season-panel');tabs.append(b);
     }
     mark();await fromUrl('replace');
+    // Keep the dashboard independent of the optional chat.
+    import('./ask.js?v=20261215-1').then(({mountAsk})=>mountAsk({
+      seasons,dataset,selected:()=>activeId||manifest.defaultSeason
+    })).catch(()=>console.warn('Ask Dynasty is unavailable.'));
   }catch(error){message(`Unable to load seasons. ${error.message}`,start);}
 }
 start();
