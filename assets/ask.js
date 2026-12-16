@@ -87,7 +87,8 @@ function action(name,path,fn){
 export function mountAsk({seasons,dataset}){
   const dialog=$('chat'),input=$('input'),log=$('log'),scroll=$('scroll');
   const history=[],extra=new Map(),years=seasons.map(s=>s.id);
-  let pending=null,nextYears=null;
+  let pending=null,nextYears=null,finishTyping=null;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   $('launch').hidden=false;
   const bottom=()=>{scroll.scrollTop=scroll.scrollHeight;};
   const status=s=>{$('status').textContent=s;bottom();};
@@ -108,7 +109,11 @@ export function mountAsk({seasons,dataset}){
     resizeInput();input.focus();
   };
   $('stop').onclick=()=>pending?.abort('stop');
+  $('skip').onclick=()=>{finishTyping?.();input.focus({preventScroll:true});};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)finishTyping?.();});
+  reducedMotion.addEventListener('change',()=>{if(reducedMotion.matches)finishTyping?.();});
   function reset(){
+    finishTyping?.({discard:true});
     pending?.abort();pending=null;busy(false);
     history.length=0;nextYears=null;input.value='';
     log.replaceChildren();resizeInput();
@@ -134,7 +139,7 @@ export function mountAsk({seasons,dataset}){
     if(e.target===dialog&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))dialog.close();
   });
   dialog.addEventListener('close',()=>{
-    pending?.abort();busy(false);status('');$('open').focus({preventScroll:true});
+    finishTyping?.();pending?.abort();busy(false);status('');$('open').focus({preventScroll:true});
   });
   input.onkeydown=e=>{
     if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('form').requestSubmit();}
@@ -148,6 +153,43 @@ export function mountAsk({seasons,dataset}){
       extra.set(path,await r.json());
     }
     return {season,stats:extra.get(path)};
+  }
+  function reveal(reply,answer){
+    const ends=Array.from(answer.matchAll(/\S+/gu),m=>m.index+m[0].length);
+    if(reducedMotion.matches||document.hidden||ends.length<2){
+      log.append(reply);
+      return;
+    }
+    // Keep partial text out of the live log. Announce the finished reply once.
+    const preview=text('div',answer.slice(0,ends[0]));
+    preview.className='ask-typing';
+    preview.setAttribute('aria-hidden','true');
+    log.append(preview);
+    $('skip').hidden=false;
+    const start=performance.now(),msPerWord=Math.min(50,6000/(ends.length-1));
+    let frame,shown=1;
+    finishTyping=({discard=false}={})=>{
+      cancelAnimationFrame(frame);
+      finishTyping=null;
+      $('skip').hidden=true;
+      if(!discard)preview.replaceWith(reply);
+    };
+    function tick(now){
+      const count=1+Math.floor((now-start)/msPerWord);
+      if(count>shown){
+        const follow=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<24;
+        if(count>=ends.length){
+          finishTyping();
+          if(follow)bottom();
+          return;
+        }
+        preview.textContent=answer.slice(0,ends[count-1]);
+        shown=count;
+        if(follow)bottom();
+      }
+      frame=requestAnimationFrame(tick);
+    }
+    frame=requestAnimationFrame(tick);
   }
   function exchange(question,answer,facts){
     const you=text('p',question);you.className='ask-you';
@@ -164,7 +206,7 @@ export function mountAsk({seasons,dataset}){
       input.value=question;resizeInput();input.focus();
     }));
     reply.append(tools);
-    log.append(you,reply);input.value='';resizeInput();
+    log.append(you);reveal(reply,answer);input.value='';resizeInput();
     history.push({question,answer:answer.slice(0,650)});
     status('');scroll.scrollTop=you.offsetTop-12;
   }
@@ -172,6 +214,7 @@ export function mountAsk({seasons,dataset}){
     e.preventDefault();
     const message=input.value.trim();
     if(pending||!message)return;
+    finishTyping?.();
     if(/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/.test(message)){
       status('Please remove the API key from your question.');return;
     }

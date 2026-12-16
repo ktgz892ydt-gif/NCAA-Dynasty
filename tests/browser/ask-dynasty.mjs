@@ -10,6 +10,8 @@ const plan={kind:'teams',teams:[],category:'',fields:['sos','w'],limit:3,sort:'s
 try{
   const page=await browser.newPage();
   page.setDefaultTimeout(5000);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  let compoundAnswer;
   const errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
@@ -27,6 +29,7 @@ try{
         const losses=games.reduce((n,f)=>n+f.gameSummary.losses,0);
         const [wm,cm]=body.facts.find(f=>f.lookup===2).rows;
         const answer=`Western went ${wins}–${losses} on the road across 2026 and 2027. After splitting six road games in 2026, it won all seven in 2027.\n\nWestern also led Central by ${(wm.pyds-cm.pyds).toLocaleString('en-US')} passing yards over those two seasons, ${wm.pyds.toLocaleString('en-US')} to ${cm.pyds.toLocaleString('en-US')}.`;
+        compoundAnswer=answer;
         return route.fulfill({headers,json:{answer}});
       }
       const n=body.facts[0].matched;
@@ -176,7 +179,23 @@ try{
     teamPlan
   ];
   const compound='How did Western do on the road, and how did its passing compare with Central’s?';
-  await send(compound);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const preview=page.locator('.ask-typing');
+  const skip=page.locator('#ask-skip');
+  await page.fill('#ask-input',compound);
+  await page.locator('#ask-input').press('Enter');
+  await preview.waitFor();
+  const first=await preview.textContent();
+  assert.ok(first.length>0&&compoundAnswer.startsWith(first+' '));
+  assert.equal(await preview.getAttribute('aria-hidden'),'true');
+  assert.ok(await skip.isVisible());
+  assert.equal(await page.locator('.ask-tools').count(),0);
+  await page.waitForFunction(n=>document.querySelector('.ask-typing')?.textContent.length>n,first.length);
+  await save('typing');
+  await page.locator('.ask-reply').waitFor();
+  assert.equal(await page.locator('.ask-reply').evaluate(el=>el.firstChild.data),compoundAnswer);
+  assert.ok(await skip.isHidden());
+  await page.emulateMedia({reducedMotion:'reduce'});
   const answer=requests.at(-1),planner=requests.at(-2);
   assert.equal(planner.queryVersion,2);
   assert.ok(planner.teamFields.Passing.patt);
@@ -205,6 +224,31 @@ try{
   plan.queries=[];plan.clarification='Which player do you mean?';
   assert.match(await send('How was he?'),/Which player/);
   assert.ok(requests.at(-1).history.length>=2);
+  await page.setViewportSize({width:320,height:568});
+  const startReply=async()=>{
+    await page.fill('#ask-input','Tell me more');
+    await page.locator('#ask-input').press('Enter');
+    await preview.waitFor();
+  };
+  plan.clarification='One two three four five.\n\n'.repeat(40).trim();
+  await page.locator('#ask-reset').click();
+  await send('Reduced motion');
+  assert.ok(await skip.isHidden());
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await startReply();
+  await save('typing-mobile');
+  assert.ok(await page.locator('#ask-chat header').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await skip.click();
+  assert.equal(await page.locator('.ask-reply').last().evaluate(el=>el.firstChild.data),plan.clarification);
+  await startReply();
+  await page.locator('#ask-close').click();
+  await page.locator('#ask-open').click();
+  assert.ok(await preview.isHidden());
+  assert.equal(await page.locator('.ask-reply').count(),3);
+  await startReply();
+  await page.locator('#ask-reset').click();
+  assert.ok(await skip.isHidden());
+  assert.equal(await page.locator('#ask-log').textContent(),'');
   await page.route(worker+'/plan',async route=>{
     if(route.request().method()==='OPTIONS')return route.fallback();
     await new Promise(resolve=>setTimeout(resolve,400));await route.abort();
@@ -216,5 +260,5 @@ try{
   assert.equal(await page.inputValue('#ask-input'),'Stop this question');
   assert.equal(await page.locator('#ask-send').isEnabled(),true);
   assert.deepEqual(errors,[]);
-  console.log('Ask Dynasty compact start, overall records, year selection, comparisons, reset and mobile passed.');
+  console.log('Ask Dynasty compact start, overall records, year selection, comparisons, word reveal, skip, reduced motion, reset and mobile passed.');
 }finally{await browser.close();}
