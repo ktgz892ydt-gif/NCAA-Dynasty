@@ -1,3 +1,4 @@
+import {preference} from '../ask-metrics.js?v=20261216-2';
 import {logoIndex} from './team-logos.js';
 
 const logoSheet=new URL('../team-logos.webp',import.meta.url).href;
@@ -6,10 +7,12 @@ const logoSheet=new URL('../team-logos.webp',import.meta.url).href;
 function rate(n,d,scale=1){
   return Number.isFinite(n) && d>0 ? scale*n/d : null;
 }
-function metrics(){
+function metrics(metadata){
   const all=[];
   function add(id,name,get,lower=false,unit=''){
-    all.push({id,name,get,lower,unit});
+    const key=({win:'winpct',third:'d3pct',fourth:'d4pct'})[id]||id;
+    const preferred=preference(key,metadata);
+    all.push({id,name,get,lower:preferred==null?lower:!preferred,unit});
   }
   for(const [id,label,lower] of [
     ['ydsa','Yards allowed',true],['yds','Yards gained'],['pydsa','Passing yards allowed',true],
@@ -113,7 +116,7 @@ export function createQuadMap(root,data,previous={},signal){
       }
     }else coverageNote='National yardage and other detailed team totals are unavailable for this season.';
     if(signal.aborted)return;
-    available=metrics().filter(m=> {
+    available=metrics(data.statMeta).filter(m=> {
       m.values=new Map();
       m.invalid=[];
       for(const row of field){
@@ -133,6 +136,8 @@ export function createQuadMap(root,data,previous={},signal){
       for(const select of [x,y])select.add(new Option(label,m.id));
     }
     const supported=id=>available.some(m=>m.id===id);
+    if(previous.requested&&(!supported(previous.x)||!supported(previous.y)))
+      coverageNote+=' The requested axes are unavailable. Showing the available defaults.';
     x.value=supported(previous.x)?previous.x:supported('ydsa')?'ydsa':'pa';
     y.value=supported(previous.y)?previous.y:supported('yds')?'yds':'pf';
     if(x.value===y.value)y.value=available.find(m=>m.id!==x.value).id;

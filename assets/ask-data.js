@@ -1,4 +1,5 @@
 // All arithmetic runs against published season files. Model output is data only.
+import {isPooled,pooled,resolveOrder} from './ask-metrics.js?v=20261216-2';
 const normal=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'');
 const round=n=>typeof n==='number'?Number(n.toFixed(4)):n;
 const per=(n,g)=>Number.isFinite(n)&&g>0?n/g:null;
@@ -42,6 +43,7 @@ function teamRows(d,stats){
       const rate=per(row[down+'c'],row[down+'a']);
       if(rate!=null)row[down+'pct']=row[down+'rate']=rate*100;
     }
+    row.statGames=s.games??r.g;
     row.pts=row.pts2=r.pf;
     row.ptsa=row.ptsa2=r.pa;
     row.sacks_d=row.sacks;row.dint2=row.dint;row.fd_so=row.fd;
@@ -61,6 +63,11 @@ function teamRows(d,stats){
       const value=v[key]?.v;
       row[key]=fmt==='pct'&&Number.isFinite(value)?100*value:value;
     }
+    // Earlier seasons publish components rather than a separate national file.
+    row.top=s.top??(Number.isFinite(row.toppg)?row.toppg*r.g:null);
+    row.dplays=s.dplays??(Number.isFinite(row.patta)&&Number.isFinite(row.cara)?row.patta+row.cara:null);
+    if(row.take==null&&Number.isFinite(row.dint)&&Number.isFinite(row.fumrec))row.take=row.dint+row.fumrec;
+    if(row.give==null&&Number.isFinite(row.take)&&Number.isFinite(row.todiff))row.give=row.take-row.todiff;
     return row;
   });
   for(const field of ['srs','sos','mov','adjo','adjd']){
@@ -93,7 +100,7 @@ function games(d,team,ratings){
 
 class MissingSeasonData extends Error {}
 
-function select(d,p,stats,combined){
+function select(d,p,stats,combined,combine){
   const year=String(d.season);
   if(p.kind==='guide'){
     const topics={coverage:d.metadata.coverage,foot:d.footMethod,sos:d.sosMethod,wapb:d.wapbMethod,
@@ -112,7 +119,7 @@ function select(d,p,stats,combined){
   const teams=[...new Set(p.teams.map(school))];
   if(p.kind==='programs'||p.kind==='leaders'){
     const programs=p.kind==='programs';
-    let rows,scope;
+    let rows,scope,coverage;
     if(programs){
       scope='Published program summaries and recorded personnel';
       rows=d.teamConfig.map(t=>({team:t.canonical,summary:d.summaries?.find(r=>r.teamId===t.id)?.text,
@@ -123,7 +130,10 @@ function select(d,p,stats,combined){
       if(!key)throw new MissingSeasonData('No published team leaderboard for '+p.category+' in '+year+'.');
       const meta=d.statMeta.find(m=>m.key===key);
       scope='Published national leaders only · '+(meta?.pick||key);
-      rows=d.nationalLeaders[key].map(r=>({team:r.t,rank:r.rank,value:meta?.fmt==='pct'&&Number.isFinite(r.v)?r.v*100:r.v}));
+      coverage=d.nationalStatCoverage?.[key];
+      if(coverage)scope+=' · '+coverage.teams+' of '+coverage.field+' teams covered';
+      const list=d.nationalLeaders[key];
+      rows=list.map(r=>({team:r.t,rank:r.rank??(1+list.findIndex(other=>other.v===r.v)),value:meta?.fmt==='pct'&&Number.isFinite(r.v)?r.v*100:r.v}));
     }
     if(teams.length)rows=rows.filter(r=>teams.includes(r.team));
     return {year,scope,teams,rows,available:rows.length,eligible:rows.length,filters:[],sort:null};
@@ -133,8 +143,8 @@ function select(d,p,stats,combined){
   let rows,base,scope;
   if(players){
     if(!block?.rows)throw new MissingSeasonData('That player category is unavailable for '+year+'.');
-    rows=block.rows.map(r=>({name:r.name,team:r.team,pos:r.pos,estimated:!!r.estimate,...r.values}));
-    base=['name','team','pos','estimated'];
+    rows=block.rows.map((r,i)=>({capturedRank:i+1,name:r.name,team:r.team,pos:r.pos,estimated:!!r.estimate,...r.values}));
+    base=['name','team','pos','estimated','capturedRank'];
     scope=category+' · captured players only. '+rows.filter(r=>!r.team).length+' rows lack schools.';
     if(year==='2027'&&['BLOCKING','KICK RETURN'].includes(category))scope+=' Possible transcription errors or duplicates.';
   }else if(schedule){
@@ -172,30 +182,37 @@ function select(d,p,stats,combined){
     if(partial.length)scope+=' · partial coverage for '+partial.join(', ');
   }
   const restricted=rows.filter(r=>schedule||
-    (!teams.length||teams.includes(r.team))&&(!players||normal(r.name).includes(normal(p.player))));
+    (!teams.length||teams.includes(r.team))&&(!players||normal(r.name).includes(normal(p.player||''))));
   const eligible=restricted.filter(r=>combined||(!sort||r[sort]!=null)&&filters.every(f=>r[f.k]!=null));
   const matched=eligible.filter(r=>filters.every(({k,v,op})=>{
     const a=r[k];
     if(typeof a==='number')return String(v).trim()!==''&&Number.isFinite(Number(v))&&checks[op](a,Number(v));
     return checks[op](String(a).toLowerCase(),String(v).toLowerCase());
   }));
-  if(!eligible.length && restricted.length)throw new MissingSeasonData('No recorded values for that comparison in '+year+'.');
+  if(!combine&&!eligible.length && restricted.length)throw new MissingSeasonData('No recorded values for that comparison in '+year+'.');
   const projected=matched.map(r=>Object.fromEntries(fields.map(k=>[k,r[k]??null])));
   const result={year,scope,teams,fields,sort,direction:p.direction,filters,available:restricted.length,eligible:eligible.length,rows:projected};
+  // Raw components stay local even when the requested output is just one rate.
+  if(combine)Object.defineProperty(result,'components',{value:restricted,configurable:true});
   if(p.summarize?.length&&!combined){
-    result.summary={};
-    for(const key of p.summarize.slice(0,8)){
-      const k=field(key),values=matched.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);
-      const n=values.length,sum=values.reduce((a,b)=>a+b,0);
-      result.summary[k]=n?{n,sum:round(sum),mean:round(sum/n),min:round(values[0]),max:round(values.at(-1)),
-        median:round((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2)}:{n:0};
-    }
+    result.summary=summarize(matched,p.summarize.slice(0,8).map(field));
   }
   if(schedule){
     result.gameSummary=gameSummary(matched);
     result.gameSummary.distinctGames=new Set(matched.map(g=>JSON.stringify([g.wk,...[g.team,g.opponent].sort()]))).size;
   }
   return result;
+}
+
+function summarize(rows,keys){
+  const summary={};
+  for(const k of keys){
+    const values=rows.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);
+    const n=values.length,sum=values.reduce((a,b)=>a+b,0);
+    summary[k]=n?{n,sum:round(sum),mean:round(sum/n),min:round(values[0]),max:round(values.at(-1)),
+      median:round((values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2)}:{n:0};
+  }
+  return summary;
 }
 
 function gameSummary(rows){
@@ -214,22 +231,24 @@ function gameSummary(rows){
 // Combine team records and requested metrics before applying any row limit.
 // FOOT is standardized within each season. Average its scores, never sum ranks.
 const totals=new Set('q1aW q1aL q1W q1L q2W q2L q3W q3L q4W q4L qnfW qnfL sacks_d twoMade twoAtt rztd rzfg rztda rzfga fumlost sackstaken pf pa yds ydsa pyds pydsa ryds rydsa ptd rtd sacks fd pen penyds take give todiff tfl'.split(' '));
-const means=new Set('ppg papg ydsPg ydsaPg pydsPg pydsaPg rydsPg rydsaPg foot footrank srs sos sor mov wapb wapbRank adjo adjd adjem elo bt g2 srsRank sosRank movRank adjoRank adjdRank'.split(' '));
+const means=new Set('foot footrank srs sos sor mov wapb wapbRank adjo adjd adjem elo bt g2 srsRank sosRank movRank adjoRank adjdRank'.split(' '));
 function overallTeams(results,plan,metadata){
   const counts=new Set(totals),averages=new Set(means);
   for(const {key,fmt} of metadata){
+    if(isPooled(key))continue;
     if(fmt==='int')counts.add(key);
     else if(!['record','text'].includes(fmt)&&!counts.has(key)&&key!=='winpct')averages.add(key);
   }
   function overallKey(k){
     if(k==='record')return 'winpct';
+    if(isPooled(k))return k;
     if(averages.has(k))return 'avg_'+k;
     if(counts.has(k)||['w','l','g','winpct'].includes(k))return k;
     return null;
   }
   const first=results[0], groups=new Map();
   if(first.sort&&!overallKey(first.sort))return null;
-  for(const {rows} of results)for(const row of rows){
+  for(const {components} of results)for(const row of components){
     if(!groups.has(row.team))groups.set(row.team,[]);
     groups.get(row.team).push(row);
   }
@@ -243,14 +262,19 @@ function overallTeams(results,plan,metadata){
     row.record=row.w+'-'+row.l;
     row.g=row.w+row.l;
     row.winpct=per(row.w,row.g)*100;
+    if(entries.length!==results.length)continue;
     for(const field of first.fields){
+      if(isPooled(field)){
+        row[field]=pooled(field,entries);
+        continue;
+      }
       if(/^q(?:1a|[1-4]|nf)$/.test(field)&&entries.every(e=>/^\d+-\d+$/.test(e[field]))){
         row[field]=[0,1].map(i=>entries.reduce((n,e)=>n+Number(e[field].split('-')[i]),0)).join('-');
         continue;
       }
       if(!averages.has(field)&&!counts.has(field))continue;
       const values=entries.map(e=>e[field]);
-      if(!values.every(Number.isFinite)||entries.length!==results.length)continue;
+      if(!values.every(Number.isFinite)){row[overallKey(field)]=null;continue;}
       const sum=values.reduce((a,b)=>a+b,0);
       row[overallKey(field)]=averages.has(field)?sum/values.length:sum;
     }
@@ -261,15 +285,22 @@ function overallTeams(results,plan,metadata){
     const k=overallKey(first.fields.find(f=>normal(f)===normal(field)));
     if(!k||!Object.hasOwn(checks,op))throw Error('That filter needs a season-level comparison.');
     const ref=value.startsWith('@')?value.slice(1):null;
-    const v=ref?rows.find(r=>normal(r.team)===normal(ref))?.[k]:Number(value);
+    const alias=plan.aliases?.get(normal(ref||''));
+    const v=ref?rows.find(r=>r.team===alias||normal(r.team)===normal(ref))?.[k]:Number(value);
     if(!Number.isFinite(v))throw Error('The combined comparison value is missing.');
     return {k,op,v,ref};
   }):[];
   const eligible=rows.filter(r=>(!sort||Number.isFinite(r[sort]))&&filters.every(f=>Number.isFinite(r[f.k])));
-  if(!eligible.length)return null;
-  return {year:results.map(r=>r.year).join(', '),scope:'Overall regular season · avg = mean of season values'+(eligible.length<rows.length?' · partial coverage for '+first.sort:''),
-    sort,direction:first.direction,filters,available:rows.length,eligible:eligible.length,
-    rows:eligible.filter(r=>filters.every(f=>checks[f.op](r[f.k],f.v)))};
+  const partial=first.fields.map(overallKey).filter(k=>k&&rows.some(r=>r[k]==null));
+  const rates=first.fields.filter(isPooled);
+  const scope=['Overall regular season',rates.length?'Combined opportunities for '+rates.join(', '):'',
+    first.fields.some(k=>overallKey(k)?.startsWith('avg_'))?'avg = mean of season values':'',
+    partial.length?'Partial coverage for '+partial.join(', '):''].filter(Boolean).join(' · ');
+  const matched=eligible.filter(r=>filters.every(f=>checks[f.op](r[f.k],f.v)));
+  const keys=(plan.summarize||[]).slice(0,8).map(key=>overallKey(first.fields.find(k=>normal(k)===normal(key)))).filter(Boolean);
+  return {year:results.map(r=>r.year).join(', '),scope,teams:first.teams,
+    sort,direction:first.direction,filters,available:groups.size,eligible:eligible.length,
+    rows:matched,...(keys.length?{summary:summarize(matched,keys)}:{})};
 }
 
 export function query(plan,inputs,{overall=false,change=!overall}={}){
@@ -279,14 +310,15 @@ export function query(plan,inputs,{overall=false,change=!overall}={}){
   const combined=overall&&inputs.length>1&&plan.kind==='teams'&&plan.filterStage==='combined'&&plan.filters.length>0;
   const combine=overall&&inputs.length>1&&plan.kind==='teams'&&(!plan.filters.length||combined);
   if(combine){
-    const fields=new Set(plan.fields);
+    const fields=new Set([...plan.fields,...(plan.summarize||[])]);
     if(['foot','footrank'].includes(plan.sort.toLowerCase())||plan.fields.some(f=>/^foot(rank)?$/i.test(f))){
       fields.add('foot');fields.add('footrank');
     }
     plan={...plan,fields:[...fields]};
   }
+  plan=resolveOrder(plan,inputs[0].season.statMeta);
   const results=inputs.map(({season,stats={}})=>{
-    try{return select(season,plan,stats,combined);}
+    try{return select(season,plan,stats,combined,combine);}
     catch(error){
       if(!(error instanceof MissingSeasonData)||inputs.length===1||plan.sort.startsWith('delta:'))throw error;
       return {year:String(season.season),unavailable:error.message,eligible:0,available:0,rows:[]};
@@ -301,7 +333,8 @@ export function query(plan,inputs,{overall=false,change=!overall}={}){
     b.sort='change';b.previousYear=a.year;b.eligible=b.rows.length;results.splice(0,results.length-1);
   }
   if(combine&&results.length>1&&results.every(r=>!r.unavailable)){
-    const summary=overallTeams(results,plan,inputs[0].season.statMeta);
+    const summary=overallTeams(results,{...plan,aliases:new Map(inputs[0].season.teamConfig.flatMap(t=>
+      [t.id,t.short,t.name.split(' ')[0]].map(a=>[normal(a),t.canonical])))},inputs[0].season.statMeta);
     if(summary)results.unshift(summary);
   }
   if(combined){
@@ -315,8 +348,20 @@ export function query(plan,inputs,{overall=false,change=!overall}={}){
     const {rows,sort}=item;
     if(sort)rows.sort((a,b)=>(plan.direction==='asc'?1:-1)*(typeof a[sort]==='number'?a[sort]-b[sort]:String(a[sort]).localeCompare(String(b[sort]))));
     item.matched=rows.length;
+    // Dashboard filters and local displays can use the full result without
+    // serializing it in either model request.
+    Object.defineProperty(item,'allRows',{value:rows});
+    if(plan.kind==='teams'){
+      const coverage={};
+      for(const k of new Set(rows.flatMap(r=>Object.keys(r)))){
+        const n=rows.filter(r=>r[k]!=null).length;
+        if(n<rows.length)coverage[k]=n;
+      }
+      if(Object.keys(coverage).length)item.recordedAmongMatches=coverage;
+    }
     item.tiesAtCut=!!sort&&rows.length>limit&&rows[limit-1][sort]===rows[limit][sort];
     item.rows=rows.slice(0,limit).map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,round(v)])));
   }
+  for(const item of results)if(item.components)delete item.components;
   return results;
 }

@@ -32,6 +32,8 @@ try{
         compoundAnswer=answer;
         return route.fulfill({headers,json:{answer}});
       }
+      if(body.question==='Chart Western passing yards by year')return route.fulfill({headers,json:{answer:'Western passed for 2,922 yards in 2026 and 2,845 in 2027.'}});
+      if(body.facts[0].sort==='d4pcta')return route.fulfill({headers,json:{answer:'Eastern allowed the lowest fourth-down conversion rate of the three teams with complete data across 2026 and 2027.'}});
       const n=body.facts[0].matched;
       return route.fulfill({headers,json:{answer:n+' teams in '+body.facts[0].year+' had a tougher schedule and fewer wins than Western Michigan.'}});
     }
@@ -50,6 +52,10 @@ try{
   assert.ok(await page.locator('#ask-input').evaluate(e=>e===document.activeElement));
   assert.equal(await page.locator('#ask-intro,#ask-prompts').count(),0);
   assert.ok(await page.locator('#ask-chat').evaluate(el=>el.clientHeight<300));
+  assert.equal(await page.locator('#ask-help').evaluate(el=>el.open),false);
+  await page.locator('#ask-help summary').click();
+  assert.match(await page.innerText('#ask-help'),/all published seasons/);
+  await page.locator('#ask-help summary').click();
   await page.locator('#ask-close').click();
   await page.locator('#theme').click();
   for(const width of [320,390,1280]){
@@ -224,6 +230,76 @@ try{
   plan.queries=[];plan.clarification='Which player do you mean?';
   assert.match(await send('How was he?'),/Which player/);
   assert.ok(requests.at(-1).history.length>=2);
+  // New planner responses drive local tables, charts, and shareable routes.
+  const reply=page.locator('.ask-reply').last();
+  const ask=async (message,query)=>{
+    if(!await page.locator('#ask-chat').isVisible())await page.locator('#ask-open').click();
+    await page.locator('#ask-reset').click();
+    plan.queries=[{...teamPlan,teams:[],player:'',filters:[],years:[],mode:'overall',sortIntent:'literal',display:'auto',...query}];
+    await send(message);
+  };
+  await page.setViewportSize({width:390,height:844});
+  await ask('Who has the best fourth-down defense?',{sort:'d4pcta',fields:['d4pcta','d4ca','d4aa'],sortIntent:'best'});
+  assert.ok(requests.at(-2).lowerBetter.includes('d4pcta'));
+  assert.ok(requests.at(-2).neutral.includes('p2r'));
+  assert.match(await page.innerText('.ask-scope'),/3 of 138 eligible/);
+  assert.match(await reply.innerText(),/38.71%/);
+  assert.equal(await reply.locator('tbody td').first().textContent(),'Eastern Michigan');
+  const count=requests.length;
+  await save('pooled-defense');
+  await reply.getByRole('button',{name:'Sort by 4th down allowed %'}).click();
+  assert.equal(await reply.locator('tbody td').first().textContent(),'Central Michigan');
+  await reply.locator('select').selectOption('d4pcta');
+  assert.equal(await reply.locator('.ask-bar').count(),3);
+  assert.ok(await page.locator('#ask-scroll').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  await save('defense-chart');
+  await reply.getByRole('button',{name:'2027'}).click();
+  assert.equal(requests.length,count);
+  await ask('Show Western’s Q1 games in 2027',{kind:'games',teams:['WMU'],fields:['quad'],sort:'wk',
+    matchups:'independent',filters:[{field:'quad',op:'=',value:'Q1'}]});
+  await reply.getByText(/View Q1 games/).click();
+  await page.locator('#v-sched').waitFor();
+  assert.equal(await page.locator('#scheds .gm').count(),2);
+  assert.equal(await page.inputValue('#sched-quad'),'Q1');
+  assert.equal(await page.inputValue('#sched-team'),'Western Michigan');
+  await save('q1-games');
+  await page.locator('#sched-clear').click();
+  assert.equal(await page.locator('#scheds .gm').count(),36);
+  await page.goBack();
+  await page.waitForFunction(()=>document.querySelectorAll('#scheds .gm').length===2);
+  await ask('Plot yards allowed per game and yards gained per game in 2027',{display:'map',xField:'ydsaPg',yField:'ydsPg',fields:['ydsaPg','ydsPg'],sort:'ydsPg'});
+  await reply.getByText(/Quad Map/).click();
+  await page.locator('#map-chart svg').waitFor();
+  assert.equal(await page.inputValue('#map-x'),'ydsa');
+  assert.equal(await page.inputValue('#map-y'),'yds');
+  await ask('Plot AdjD and AdjO for the three schools',{display:'map',xField:'adjd',yField:'adjo',fields:['adjd','adjo'],teams:['WMU','EMU','CMU'],sort:'adjo'});
+  await reply.getByText(/2026 Quad Map/).click();
+  await page.locator('#map-chart svg').waitFor();
+  assert.equal(await page.inputValue('#map-x'),'adjd');
+  assert.equal(await page.inputValue('#map-y'),'adjo');
+  assert.equal(await page.inputValue('#map-team'),'Western Michigan');
+  await ask('Who had a tougher schedule and fewer wins than Western in 2027?',{sort:'sos',fields:['sos','w'],filters:[
+    {field:'sos',op:'>',value:'@WMU'},{field:'w',op:'<',value:'@WMU'}]});
+  await reply.locator('.ask-more').click();
+  assert.equal(await reply.locator('tbody tr').count(),30);
+  await reply.getByText(/National ratings/).click();
+  await page.locator('#nattable tbody').waitFor();
+  assert.equal(await page.locator('#nattable tbody tr').count(),70);
+  await ask('Rank 2027 passers with 3000 yards and fewer than ten interceptions',{kind:'players',category:'PASSING',
+    fields:['YARDS','INT'],sort:'YARDS',filters:[{field:'YARDS',op:'>=',value:'3000'},{field:'INT',op:'<',value:'10'}]});
+  await reply.getByText(/Player leaders/).click();
+  await page.locator('#leadtbl tbody').waitFor();
+  assert.equal(await page.locator('#leadtbl tbody tr').count(),18);
+  await ask('Chart Western passing yards by year',{teams:['WMU'],mode:'seasons',display:'bar',yField:'pyds'});
+  assert.deepEqual(factYears(),allYears);
+  assert.equal(await reply.locator('.ask-bar').count(),2);
+  await save('year-chart');
+  await ask('Who led the nation in passing yards in 2027?',{kind:'leaders',category:'pyds',fields:[],sort:''});
+  await reply.getByText(/National top 10/).click();
+  await page.locator('#natpick').waitFor();
+  assert.equal(await page.inputValue('#natpick'),'pyds');
+  await page.locator('#ask-open').click();
+  plan.queries=[];
   await page.setViewportSize({width:320,height:568});
   const startReply=async()=>{
     await page.fill('#ask-input','Tell me more');

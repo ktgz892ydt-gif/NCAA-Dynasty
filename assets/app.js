@@ -1,4 +1,4 @@
-import {mountSeason} from './views/season.js?v=20261214-2';
+import {mountSeason} from './views/season.js?v=20261216-2';
 import {renderHistory} from './views/history.js';
 const $=s=>document.querySelector(s);
 const panel=$('#season-panel'), tabs=$('#season-tabs'), status=$('#load-status'), historyPanel=$('#history-panel');
@@ -15,8 +15,13 @@ function message(text,retry){
   status.replaceChildren(document.createTextNode(text));
   if(retry){const b=document.createElement('button');b.className='ghost';b.textContent='Retry';b.onclick=retry;status.append(' ',b);}
 }
-function address(season,view,mode='push'){
+const options=['team','quad','site','result','weeks','metric','sort','order','category','x','y','table','teams','players'];
+function address(season,view,mode='push',params=new URLSearchParams()){
   const url=new URL(location.href);url.searchParams.set('season',season);url.searchParams.set('view',view);
+  for(const k of options){
+    if(params.has(k))url.searchParams.set(k,params.get(k));
+    else url.searchParams.delete(k);
+  }
   if(url.href!==location.href)history[mode==='replace'?'replaceState':'pushState']({},'',url);
 }
 async function dataset(entry){
@@ -34,7 +39,7 @@ function selectView(view){
   if(!views.has(view))view='dynasty';
   current?.setView(view);address(activeId,view);
 }
-async function selectSeason(id,view=null,mode='push'){
+async function selectSeason(id,view=null,mode='push',params=new URLSearchParams()){
   const ticket=++generation, entry=seasons.find(s=>s.id===id);
   current?.closeOverlays();
   historyMode=false;historyPanel.hidden=true;
@@ -52,14 +57,29 @@ async function selectSeason(id,view=null,mode='push'){
     current?.destroy();panel.replaceChildren($('#season-template').content.cloneNode(true));
     const requested=view||previous.view||'dynasty';
     const section=({'schedules':'sched','head-to-head':'h2h'})[requested]||requested;
-    current=mountSeason(panel,d,{...previous,view:section},v=>address(id,v));
+    const initial={...previous,view:section,params};
+    const key=params.get('metric');
+    if(section==='maps'&&params.has('x')&&params.has('y')){
+      initial.mapState={requested:true,x:params.get('x'),y:params.get('y'),team:params.get('team')};
+    }
+    if(section==='national'){
+      if(Object.hasOwn(d.nationalLeaders||{},key))initial.natStat=key;
+      if(params.has('table'))initial.natView=params.get('table')==='quads'?'quads':'ratings';
+    }
+    if(section==='leaders'&&Object.hasOwn(d.playerLeaders||{},params.get('category')))initial.leadCat=params.get('category');
+    if(section==='h2h'&&key)initial.h2hStat=key;
+    current=mountSeason(panel,d,initial,(v,filters)=>address(id,v,'push',filters));
     activeId=id;panel.hidden=false;panel.removeAttribute('aria-busy');panel.setAttribute('aria-labelledby','season-'+id);
     document.title=`Dynasty HQ — ${entry.label}`;mark();message('');
-    if(mode)address(id,current.state().view,mode);
+    if(mode)address(id,current.state().view,mode,params);
+    if(options.some(k=>params.has(k))){
+      const target=section==='national'&&key?panel.querySelector('#natpick').closest('.card'):panel.querySelector('#tabs');
+      target.scrollIntoView({block:'start'});
+    }
   }catch(error){
     if(ticket!==generation)return;
     panel.hidden=true;panel.removeAttribute('aria-busy');
-    message(`Unable to open ${entry.label}. ${error.message}`,()=>selectSeason(id,view,mode));
+    message(`Unable to open ${entry.label}. ${error.message}`,()=>selectSeason(id,view,mode,params));
   }
 }
 async function showHistory(mode='push'){
@@ -73,7 +93,7 @@ async function showHistory(mode='push'){
 function fromUrl(mode=null){
   const q=new URLSearchParams(location.search),id=q.get('season')||manifest.defaultSeason;
   if(q.get('view')==='history')return showHistory(mode);
-  return selectSeason(id,q.get('view')||'dynasty',mode);
+  return selectSeason(id,q.get('view')||'dynasty',mode,q);
 }
 tabs.addEventListener('click',e=>{const b=e.target.closest('[data-season]');if(b)selectSeason(b.dataset.season);});
 tabs.addEventListener('keydown',e=>{
@@ -100,7 +120,7 @@ async function start(){
     }
     mark();await fromUrl('replace');
     // Keep the dashboard independent of the optional chat.
-    import('./ask.js?v=20261216-1').then(({mountAsk})=>mountAsk({seasons,dataset})).catch(()=>console.warn('Ask Dynasty is unavailable.'));
+    import('./ask.js?v=20261216-2').then(({mountAsk})=>mountAsk({seasons,dataset,navigate:params=>selectSeason(params.get('season'),params.get('view'),'push',params)})).catch(()=>console.warn('Ask Dynasty is unavailable.'));
   }catch(error){message(`Unable to load seasons. ${error.message}`,start);}
 }
 start();

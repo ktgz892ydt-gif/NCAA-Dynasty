@@ -1,7 +1,14 @@
-import {createQuadMap} from './quad-map.js?v=20261214-2';
+import {createQuadMap} from './quad-map.js?v=20261216-2';
 // Each mount owns its DOM and global event subscriptions. Destroy before switching seasons.
 export function mountSeason(root,DATA,initial={},onView=()=>{}){
 const events=new AbortController();
+const params=initial.params||new URLSearchParams();
+const routes=new Map([[initial.view,params]]);
+function route(section){
+  if(!routes.has(section))routes.set(section,new URLSearchParams());
+  return routes.get(section);
+}
+const selectedKeys=(section,key)=>new Set((route(section).get(key)||'').split('|').filter(Boolean));
 const addEventListener=(type,listener,options={})=>window.addEventListener(type,listener,{...options,signal:events.signal});
 
 
@@ -165,7 +172,7 @@ function setView(next,notify=false){
       const bottom=$('#tabs').getBoundingClientRect().bottom;
       if(top<bottom)window.scrollBy(0,top-bottom-12);
     }
-    onView(view);
+    onView(view,route(view));
   }
 }
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)setView(b.dataset.v,true);});
@@ -391,10 +398,36 @@ function quadSummary(p){
   }
   return line.childElementCount?line:null;
 }
+const scheduleParams=route('sched');
+const schedKeys=['team','quad','site','result'];
+const schedControl=k=>$('#sched-'+k);
+for(const t of DATA.teamConfig)schedControl('team').add(new Option(t.name,t.canonical));
+for(const q of QUADORDER)schedControl('quad').add(new Option(q==='NF'?'Non-FBS':q,q));
+for(const key of schedKeys){
+  const control=schedControl(key);
+  if([...control.options].some(o=>o.value===scheduleParams.get(key)))control.value=scheduleParams.get(key);
+  control.onchange=updateSchedule;
+}
+const weeks=selectedKeys('sched','weeks');
+function updateSchedule(){
+  weeks.clear();
+  for(const key of [...scheduleParams.keys()])scheduleParams.delete(key);
+  for(const k of schedKeys)if(schedControl(k).value)scheduleParams.set(k,schedControl(k).value);
+  renderSched();onView('sched',scheduleParams);
+}
+$('#sched-clear').onclick=()=>{
+  for(const k of schedKeys)schedControl(k).value='';
+  updateSchedule();
+};
 function renderSched(){
   const host=$('#scheds'); host.innerHTML='';
+  const [team,quad,site,result]=schedKeys.map(k=>schedControl(k).value);
+  const filtered=!!(quad||site||result||weeks.size);
+  $('#sched-clear').disabled=!team&&!filtered;
+  $('#sched-note').textContent=filtered?'Matching games shown below. Team records, quadrant summaries and WAPB totals cover the full schedule.'+(weeks.size?' Selected weeks: '+[...weeks].join(', ')+'.':''):'';
+  host.classList.toggle('one-team',!!team);
   $('#bubble-note').hidden=!P.some(p=>val(p,'wapb').v!=null);
-  P.forEach(p=>{
+  P.filter(p=>!team||DATA.canon[p]===team).forEach(p=>{
     const c=el('div',{class:'card'});
     c.append(el('div',{class:'accent',style:`background:${col(p)}`}));
     c.append(el('div',{class:'who'},[el('span',{class:'nm'},FULL[p])]));
@@ -410,7 +443,13 @@ function renderSched(){
         el('span',{},`Bubble · ${fmt(expected,'num2')} wins`)
       ]));
     }
-    games.forEach(g=>{
+    const shown=games.filter(g=>(!quad||(quad==='Q1A'?g.q1a:g.quad===quad))&&
+      (!site||g.site===site)&&(!result||result===(g.w?'W':'L'))&&(!weeks.size||weeks.has(String(g.wk))));
+    if(filtered){
+      const wins=shown.filter(g=>g.w).length;
+      c.append(el('p',{class:'sched-matches'},shown.length?'Matching games · '+wins+'–'+(shown.length-wins):'No matching games'));
+    }
+    shown.forEach(g=>{
       const site=g.site==='H'?'vs':(g.site==='A'?'@':'n');
       const q=g.q1a?'Q1A':(g.quad||null);
       const line=el('div',{class:'gm'},[
@@ -451,6 +490,15 @@ const QUADCOLS=[['t','Team','text'],...QUADORDER.map(q=>[q,q==='NF'?'FCS':q,'rec
 const fbs=DATA.ratings.filter(r=>!r.syn);
 let natView=initial.natView||'ratings',natQ='';
 const natOrder={ratings:{key:'srs',desc:true},quads:{key:'footrank',desc:false}};
+const subset=selectedKeys('national','teams');
+if(initial.view==='national'){
+  const columns=natView==='quads'?QUADCOLS:NATCOLS;
+  const key=params.get('sort');
+  if(columns.some(c=>c[0]===key))natOrder[natView]={key,desc:params.get('order')!=='asc'};
+}
+$('#nat-clear').onclick=()=>{
+  subset.clear();route('national').delete('teams');renderNational();onView('national',route('national'));
+};
 function nationalValue(row,key){
   if(key==='Q1A')return row.q1a;
   return QUADORDER.includes(key)?row.quads?.[key]:row[key];
@@ -506,7 +554,8 @@ function renderNational(){
   });
   t.append(el('thead',{},head));
   const mine=new Set(P.map(p=>DATA.canon[p]));
-  const rows=(quads?fbs:DATA.ratings).filter(r=>!natQ||r.t.toLowerCase().includes(natQ));
+  $('#nat-clear').hidden=!subset.size;
+  const rows=(quads?fbs:DATA.ratings).filter(r=>(!subset.size||subset.has(r.t)||subset.has('FBS')&&!r.syn)&&(!natQ||r.t.toLowerCase().includes(natQ)));
   rows.sort((a,b)=>{
     const x=nationalValue(a,natSort),y=nationalValue(b,natSort);
     if(x==null)return y==null?0:1;
@@ -568,6 +617,13 @@ $('#natsearch').addEventListener('input',e=>{natQ=e.target.value.trim().toLowerC
 /* ---------- player leaders ---------- */
 let leadCat=initial.leadCat||null;
 const leaderOrders=new Map();
+const chosenPlayers=selectedKeys('leaders','players');
+if(initial.view==='leaders'&&DATA.playerLeaders?.[leadCat]?.columns.includes(params.get('sort'))){
+  leaderOrders.set(leadCat,{key:params.get('sort'),desc:params.get('order')!=='asc'});
+}
+$('#lead-clear').onclick=()=>{
+  chosenPlayers.clear();route('leaders').delete('players');renderLeaders();onView('leaders',route('leaders'));
+};
 function renderLeaders(){
   const L={...(DATA.playerLeaders||{})};
   const tflCategory='TACKLES FOR LOSS';
@@ -586,7 +642,14 @@ function renderLeaders(){
   if(!leadCat||!L[leadCat])leadCat=cats[0];
   const sel=$('#leadpick'); sel.innerHTML='';
   cats.forEach(c=>{const o=el('option',{value:c},c);if(c===leadCat)o.selected=true;sel.append(o);});
-  sel.onchange=()=>{leadCat=sel.value;renderLeaders();};
+  sel.onchange=()=>{
+    leadCat=sel.value;chosenPlayers.clear();
+    if(route('leaders').has('category')){
+      routes.set('leaders',new URLSearchParams({category:leadCat}));onView('leaders',route('leaders'));
+    }
+    renderLeaders();
+  };
+  $('#lead-clear').hidden=!chosenPlayers.size;
   const d=L[leadCat], t=$('#leadtbl'); t.innerHTML='';
   // Capture completeness describes the recorded list, not every national player.
   const depth=(DATA.leaderDepth||{})[leadCat]||d.rows.length;
@@ -640,7 +703,7 @@ function renderLeaders(){
     const value=order.key===rankLabel?rank:order.key==='Player'?r.name:
       order.key==='Team'?r.team:order.key==='Pos'?(r.pos==='?'?null:r.pos):r.values[order.key];
     return {r,rank,value};
-  });
+  }).filter(({rank})=>!chosenPlayers.size||chosenPlayers.has(String(rank)));
   rows.sort(({value:a},{value:b})=>{
     if(a==null||b==null)return Number(a==null)-Number(b==null);
     const diff=typeof a==='number'?a-b:a.localeCompare(b,'en',{sensitivity:'base'});

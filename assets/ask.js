@@ -1,4 +1,5 @@
-import {query} from './ask-data.js?v=20261215-6';
+import {query} from './ask-data.js?v=20261216-2';
+import {present} from './ask-results.js?v=20261216-2';
 
 const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
 const $=id=>document.getElementById('ask-'+id);
@@ -33,6 +34,7 @@ function showSources(facts){
       detail.append(text('p',g.wins+' wins · '+g.losses+' losses · '+g.pointsFor+' points scored · '+g.pointsAgainst+' allowed'));
     }
     for(const {k,op,v,ref} of f.filters)detail.append(text('div',[k,op,ref?ref+' ('+(typeof v==='number'?Number(v.toFixed(4)):v)+')':v].join(' ')));
+    for(const [k,n] of Object.entries(f.recordedAmongMatches||{}))detail.append(text('p',k+' available for '+n+' of '+f.matched+' matches.'));
     for(const row of f.rows){
       const line=Object.entries(row).filter(([k])=>k!=='estimated').map(([k,v])=>['name','team'].includes(k)?v||'Unverified':k+' '+(v??'—'));
       detail.append(text('p',line.join(' · ')+(row.estimated?' · estimated':'')));
@@ -84,7 +86,7 @@ function action(name,path,fn){
   svg.append(line);button.prepend(svg);button.onclick=fn;return button;
 }
 
-export function mountAsk({seasons,dataset}){
+export function mountAsk({seasons,dataset,navigate}){
   const dialog=$('chat'),input=$('input'),log=$('log'),scroll=$('scroll');
   const history=[],extra=new Map(),years=seasons.map(s=>s.id);
   let pending=null,nextYears=null,finishTyping=null;
@@ -115,7 +117,7 @@ export function mountAsk({seasons,dataset}){
   function reset(){
     finishTyping?.({discard:true});
     pending?.abort();pending=null;busy(false);
-    history.length=0;nextYears=null;input.value='';
+    history.length=0;nextYears=null;input.value='';$('help').open=false;
     log.replaceChildren();resizeInput();
     status('');input.focus();
   }
@@ -179,8 +181,9 @@ export function mountAsk({seasons,dataset}){
       if(count>shown){
         const follow=scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<24;
         if(count>=ends.length){
+          // Keep the answer in view when a large result table appears.
           finishTyping();
-          if(follow)bottom();
+          if(follow&&!reply.querySelector('.ask-grid'))bottom();
           return;
         }
         preview.textContent=answer.slice(0,ends[count-1]);
@@ -191,9 +194,14 @@ export function mountAsk({seasons,dataset}){
     }
     frame=requestAnimationFrame(tick);
   }
-  function exchange(question,answer,facts){
+  function exchange(question,answer,facts,results=[]){
     const you=text('p',question);you.className='ask-you';
     const reply=text('div',answer);reply.className='ask-reply';
+    if(results.length){
+      const {scopes,content}=present(results,params=>{dialog.close();navigate(params);});
+      log.append(you,scopes);
+      reply.append(content);
+    }else log.append(you);
     if(facts)reply.append(showSources(facts));
     const tools=document.createElement('div');tools.className='ask-tools';
     const copy=action('Copy','M9 9h11v12H9zM5 15H3V3h12v2',async()=>{
@@ -206,7 +214,7 @@ export function mountAsk({seasons,dataset}){
       input.value=question;resizeInput();input.focus();
     }));
     reply.append(tools);
-    log.append(you);reveal(reply,answer);input.value='';resizeInput();
+    reveal(reply,answer);input.value='';resizeInput();
     history.push({question,answer:answer.slice(0,650)});
     status('');scroll.scrollTop=you.offsetTop-12;
   }
@@ -214,7 +222,7 @@ export function mountAsk({seasons,dataset}){
     e.preventDefault();
     const message=input.value.trim();
     if(pending||!message)return;
-    finishTyping?.();
+    finishTyping?.();$('help').open=false;
     if(/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/.test(message)){
       status('Please remove the API key from your question.');return;
     }
@@ -255,12 +263,14 @@ export function mountAsk({seasons,dataset}){
     }
     const timeout=setTimeout(()=>request.abort('timeout'),65000);
     try{
-      const categories={},teamFields={},leaderKeys=new Set();
+      const categories={},teamFields={},leaderKeys=new Set(),lower=new Set(),neutral=new Set();
       for(const entry of entries){
         const season=await dataset(entry);
         signal.throwIfAborted();
         for(const k of Object.keys(season.nationalLeaders||{}))leaderKeys.add(k);
-        for(const {group,key,name,pick,fmt} of season.statMeta){
+        for(const {group,key,name,pick,fmt,higherBetter} of season.statMeta){
+          if(higherBetter===false)lower.add(key);
+          if(higherBetter==null)neutral.add(key);
           const section=teamFields[group]??={};
           section[key]=(pick||name)+(fmt==='mmss'?' (seconds)':'');
         }
@@ -268,8 +278,9 @@ export function mountAsk({seasons,dataset}){
           categories[key]=[...new Set([...(categories[key]||[]),...block.columns])];
         }
       }
-      const {plan}=await post('plan',{years:context.scope.years,categories,teamFields,leaderKeys:[...leaderKeys]});
+      const {plan}=await post('plan',{years:context.scope.years,categories,teamFields,lowerBetter:[...lower],neutral:[...neutral],leaderKeys:[...leaderKeys]});
       signal.throwIfAborted();
+      const results=[];
       let answer=plan.clarification,facts;
       const batch=Array.isArray(plan.queries);
       const queries=batch?plan.queries:plan.kind==='clarify'?[]:[plan];
@@ -291,10 +302,18 @@ export function mountAsk({seasons,dataset}){
             if(!selectedData.length||scoped&&q.years.some(y=>!scope.includes(y)))throw Error('Available seasons: '+scope.join(', ')+'.');
             const diff=batch?q.mode==='change'&&change:change;
             const combine=batch?!diff&&!byYear&&q.mode!=='seasons'&&selectedData.length>1:overall;
-            const rows=query(q,selectedData,{overall:combine,change:diff});
+            const visual={...q};
+            if(!visual.display&&/\b(chart|graph|plot)\b/i.test(message))visual.display='bar';
+            if(visual.kind==='teams'&&['bar','map'].includes(visual.display)){
+              const fields=[...new Set([...q.fields,q.xField,q.yField].filter(Boolean))];
+              visual.fields=fields;
+            }
+            const rows=query(visual,selectedData,{overall:combine,change:diff});
+            results.push({q:visual,data:selectedData,items:rows});
             facts.push(...rows.map(row=>({...label,...row})));
           }catch(error){
             if(queries.length===1||error instanceof TypeError)throw error;
+            results.push({q,data:selectedData,items:[{unavailable:subject+' · '+error.message}]});
             facts.push({...label,unavailable:error.message});
           }
         }
@@ -307,7 +326,7 @@ export function mountAsk({seasons,dataset}){
       signal.throwIfAborted();
       if(!answer)throw Error('Please rephrase that question.');
       nextYears=null;outgoing.remove();
-      exchange(message,answer,facts);
+      exchange(message,answer,facts,results);
     }catch(err){
       outgoing.remove();
       if(pending!==request)return;

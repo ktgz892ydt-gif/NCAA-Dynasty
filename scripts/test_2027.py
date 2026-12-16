@@ -14,6 +14,17 @@ class RegularSeason2027Tests(unittest.TestCase):
         cls.national = read(cls.inputs / 'national-regular-stats.json')
         cls.data = read(cls.folder / 'season.json')
 
+    def test_recorded_conversions_agree_with_displayed_percentages(self):
+        for team,stats in read(self.inputs / 'captured-team-stats.json').items():
+            for key in ('3D','4D','2P'):
+                row=stats['CONVERSIONS']
+                made,attempts,pct=(row.get(key+k) for k in ('C','A','%'))
+                if made is None or not attempts or pct is None:
+                    continue
+                with self.subTest(team=team,measure=key):
+                    self.assertLessEqual(made,attempts)
+                    self.assertEqual(100*made//attempts,pct)
+
     def test_every_real_team_has_exactly_twelve_games(self):
         appearances = collections.Counter(g[k] for g in self.games for k in ['a', 'h'])
         real = {t: n for t, n in appearances.items() if not t.startswith('FCS')}

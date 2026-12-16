@@ -1372,7 +1372,7 @@
       },
       "d4rate": {
         "v": 0.5882352941176471,
-        "rank": 48,
+        "rank": 46,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
@@ -1576,13 +1576,13 @@
       },
       "d4c": {
         "v": 10,
-        "rank": 60,
+        "rank": 59,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
       "d4pct": {
         "v": 0.5882352941176471,
-        "rank": 48,
+        "rank": 46,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
@@ -2106,7 +2106,7 @@
       },
       "d4rate": {
         "v": 0.5238095238095238,
-        "rank": 76,
+        "rank": 74,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
@@ -2311,13 +2311,13 @@
       },
       "d4c": {
         "v": 11,
-        "rank": 46,
+        "rank": 45,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
       "d4pct": {
         "v": 0.5238095238095238,
-        "rank": 76,
+        "rank": 74,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
@@ -2841,7 +2841,7 @@
       },
       "d4rate": {
         "v": 0.6666666666666666,
-        "rank": 23,
+        "rank": 22,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
@@ -3045,13 +3045,13 @@
       },
       "d4c": {
         "v": 6,
-        "rank": 121,
+        "rank": 122,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
       "d4pct": {
         "v": 0.6666666666666666,
-        "rank": 23,
+        "rank": 22,
         "of": 137,
         "note": "Rank among 137 teams with verified regular-season coverage, out of 138 real teams."
       },
@@ -16572,10 +16572,6 @@
     ],
     "d4rate": [
       {
-        "t": "Georgia Tech",
-        "v": 4.7368421052631575
-      },
-      {
         "t": "LSU",
         "v": 0.8333333333333334
       },
@@ -16610,6 +16606,10 @@
       {
         "t": "USF",
         "v": 0.7272727272727273
+      },
+      {
+        "t": "Cincinnati",
+        "v": 0.7241379310344828
       }
     ],
     "rzrate": [
@@ -17244,10 +17244,6 @@
     ],
     "d4c": [
       {
-        "t": "Georgia Tech",
-        "v": 90
-      },
-      {
         "t": "Cincinnati",
         "v": 21
       },
@@ -17282,13 +17278,13 @@
       {
         "t": "Coastal Carolina",
         "v": 16
+      },
+      {
+        "t": "Texas Tech",
+        "v": 16
       }
     ],
     "d4pct": [
-      {
-        "t": "Georgia Tech",
-        "v": 4.7368421052631575
-      },
       {
         "t": "LSU",
         "v": 0.8333333333333334
@@ -17324,6 +17320,10 @@
       {
         "t": "USF",
         "v": 0.7272727272727273
+      },
+      {
+        "t": "Cincinnati",
+        "v": 0.7241379310344828
       }
     ],
     "rza": [
@@ -56404,14 +56404,14 @@
     "data/seasons/2027/inputs/captured-dynasty-players.json": "31b502101a82eb8b70dc47adce722c28e5bdf0de30aa4e0b9e43ab9c3b01eb32",
     "data/seasons/2027/inputs/captured-national-players.json": "89e92c2bfdf2d325ab271e313b55f91c09a904a33cd03037fc05bc65047aebc5",
     "data/seasons/2027/inputs/captured-postseason-players.json": "67d38bc909853d6971e1a4fb60d5683923996962afdf4765ec795de0fca9f03f",
-    "data/seasons/2027/inputs/captured-team-stats.json": "2043e9516a3ef05cdac0033534f71c50097ffa24ab5fd3289b7ad712434eff16",
+    "data/seasons/2027/inputs/captured-team-stats.json": "62b37da0b2fd79d792babeceb24d8c1b4ac24052b298b5fec2d1d22c63ac8667",
     "data/seasons/2027/inputs/corrections.json": "e3872af18f6d9689c274e79e09323713ab5b218d189ddb7135d227005855524c",
     "data/seasons/2027/inputs/dynasty-player-source-review.json": "67bed5591d87ef8c9646fe2536739e2e3f0359f423aed306b14baf13cb804c15",
     "data/seasons/2027/inputs/dynasty-reconciliation.json": "37282f54c8a48e1e3fe42a7b181c8db4757a9339bd07f8638b146a04dad711d6",
     "data/seasons/2027/inputs/excluded-postseason-games.json": "dacace8089b92f190b6964eaa87231742af54342ec8a8832ecb8eece6a868a7a",
     "data/seasons/2027/inputs/leader-schools.csv": "3c8e9393b42bacba9e209f0d91ab6bc72e8ef60c7cf811b475aa9a644af9dead",
-    "data/seasons/2027/inputs/national-leaders.json": "f8be55af2287b9533c5b4687dbeaa3652eec7f8ec3c695ac39573cb44ede8a4c",
-    "data/seasons/2027/inputs/national-regular-stats.json": "87c59bee6f5fb5d5332612e12d7071983e9bcf93dc0bdcd8f1432a2b928bcadd",
+    "data/seasons/2027/inputs/national-leaders.json": "40c85d148a8258bf8886a5dd5e4f0695795fda027e44ddea379a233e21fbea93",
+    "data/seasons/2027/inputs/national-regular-stats.json": "5daee4088ca677b6780b69c773cc42f498aefb1ad85cc14a917bf4194d34af50",
     "data/seasons/2027/inputs/national-stat-coverage.json": "8d86308548d62ffec131d29db343867602415189f65ce637fde0e830469ab74d",
     "data/seasons/2027/inputs/pending-source-fields.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
     "data/seasons/2027/inputs/photo-manifest.json": "53fe99523561b97a4fb7766ab93ac96af92e970cddf4ab6a3abf5a3ceb57d663",
@@ -56419,13 +56419,13 @@
     "data/seasons/2027/inputs/player-identities.json": "3ca501a7413f3f98dbaa04c45a53a5f29d63592f0563103661808aaeba24c765",
     "data/seasons/2027/inputs/player-postseason-adjustments.json": "ee1ccf74163d10eb3b3371c2254b79da074beb5a28eb16e63cef7b617308fc6d",
     "data/seasons/2027/inputs/player-withheld-rows.json": "d38baeb7d4f1914345f95a65203058634509009f33c8845d33a3bd7bb5781152",
-    "data/seasons/2027/inputs/postseason-adjustments.json": "994f00da4a8d102b41d155d32e76c45c6780cfc7bc90db5284e9145218e85aee",
+    "data/seasons/2027/inputs/postseason-adjustments.json": "32890c1f7ceb8deece04466dc9ddc12ddced3c2dfc3a26967f0c887ae6538f3d",
     "data/seasons/2027/inputs/postseason-player-source-review.json": "83ef2aea21d08ae34712eedd7c05f98d47f3fc22c0815baa65f307e1e9af951b",
     "data/seasons/2027/inputs/regular-dynasty-players.json": "14be3331071d965dcb25f122fe99766c4abd13940009e296fc0c6df61706b3ad",
     "data/seasons/2027/inputs/regular-player-population.json": "984b4604b133ab478664e4f920daf4972e10575c65a32f631a1a72633e15ddb9",
     "data/seasons/2027/inputs/scoreboard-source-review.json": "0217ca9712ece4ad4dcc0635aee9d8c723e9145d00c58dfa79d690b01a9f2fcb",
     "data/seasons/2027/inputs/scoreboard.json": "c2554ea1fd1e90c4b2f65228f9281c4e7c734a197ac6e5a58c17e436c774fb4c",
-    "data/seasons/2027/inputs/team-stats.json": "34428c3720a0073b263a27ca33dbe25d41017bd96cdc3ea838ebaa02115f1174",
+    "data/seasons/2027/inputs/team-stats.json": "782689844b6b6cffce3b27b7a50fc05ee4ba8bcff040beb78958aae58a27efbb",
     "data/seasons/2027/inputs/video-manifest.json": "8d6d0f44cd1b6bd9388e1a08589e3ae9a038c7eba3697a6b5732e7a75f809234",
     "data/seasons/2027/leaders/BLOCKING.json": "9ab41aa62aa3aa3bfc8a27f0eee7e35bb6546f465ac4e3b75a2258b2c741ab80",
     "data/seasons/2027/leaders/DEFENSE.json": "48d7d55edf57bda387e1337db82309300d8adf99a0b6a9f01ffb6e9dfbf169b0",
@@ -56438,7 +56438,7 @@
     "data/seasons/2027/leaders/RUSHING.json": "924f179e43f70a78f84936c017a3d4becfc6787be623f5cf575d9b7f37e2828d",
     "data/seasons/2027/metadata.json": "35c948f2f3d0dd9b497e7b5638aa2c96f5a0b81d3639ffb3c185e162d2241550",
     "data/seasons/2027/pending-capture.md": "ffa944c2fe2db818e1aecf8ba273d1ad3bddba59d6037c9b5a2f932380cf22c8",
-    "data/seasons/2027/source-notes.md": "bbabf575d60878dc375bbd90842116ef9252c70c7d125fb9b429b600ee9942cd",
+    "data/seasons/2027/source-notes.md": "2d163c57dc1fc36d9010f48270e2b4b0a8beb0d9a1dfafa073f616a40dc3fa7b",
     "data/seasons/2027/summaries.json": "6dbe2847464f0743de8349a0b52be7638830807c8446cb7552eae3fa216aed4d"
   },
   "playerIdentities": {

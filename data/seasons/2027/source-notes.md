@@ -110,3 +110,9 @@ python3 -B scripts/preview.py --season 2027 --port 8765
 ```
 
 2027 is finalized in the local publication manifest and is the default season. Run `python3 -B scripts/preview.py --port 8765` to view the normal two-season site. The rebuild commands do not commit, push, or deploy changes. `pending-capture.md` records the closed capture requests and remaining documented source limitations.
+
+## Conversion corrections
+
+On December 16, 2026, the Georgia Tech row in IMG_5603.MOV at 00:29 confirmed 9 conversions on 19 attempts (47% on screen). The earlier transcription recorded 90 conversions. The corrected count feeds the regular-season totals, national leaders and ranks.
+
+The same recording confirmed Wisconsin at 8 of 17 on fourth down and 44% on two-point tries, plus Memphis at 76 of 194 on third down before postseason deductions (00:19). UMass made 1 of 3 two-point tries for 33% (00:29). Louisiana Tech made 7 of 26 fourth downs (00:37). These corrections resolve every mismatch between complete conversion counts and the displayed whole percentages in the captured table.
