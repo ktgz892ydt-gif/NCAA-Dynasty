@@ -1,3 +1,4 @@
+import {describeMap} from './views/quad-map.js?v=20261217-1';
 import {preference} from './ask-metrics.js?v=20261216-2';
 
 function element(tag,content='',cls=''){
@@ -58,6 +59,27 @@ const axes={ppg:'pf',papg:'pa',winpct:'win',d3pct:'third',d4pct:'fourth',d3rate:
   penypg:'penyds',ydsPg:'yds',ydsaPg:'ydsa',pydsPg:'pyds',pydsaPg:'pydsa',rydsPg:'ryds',rydsaPg:'rydsa'};
 const basic=new Set('foot footrank mov sos srs sor adjo adjd wapb elo bt g2'.split(' '));
 const national=new Set('w l pf pa mov sos sor wapb foot srs elo bt g2'.split(' '));
+// Resolve a link once per season. Chat and the link share the exact same map.
+export function attachMaps(items,data,q,align){
+  if(q.kind!=='teams')return;
+  for(const f of items){
+    if(!f.rows?.length||f.year.includes(','))continue;
+    const input=data.find(e=>String(e.season.season)===f.year);
+    const map=resolveMap(input,f,q,align);
+    // Incidental links on other answers stay local, outside the writer's facts.
+    if(map)Object.defineProperty(f,'map',{value:map,enumerable:q.display==='map'});
+  }
+}
+function resolveMap(input,f,q,align){
+  const mapKey=k=>basic.has(k)?k:Object.hasOwn(axes,k)?axes[k]:null;
+  const keys=q.xField&&q.yField?[q.xField,q.yField]:q.fields;
+  const pair=[...new Set(keys.map(mapKey).filter(Boolean))];
+  if(q.display!=='map'&&f.teams.length>=2&&pair.length<2){
+    for(const key of ['adjd','adjo'])if(!pair.includes(key))pair.push(key);
+  }
+  const [x,y]=pair;
+  return x&&y?describeMap(input,x,y,align):null;
+}
 function dashboardLinks(f,d,q,navigate){
   const links=element('div','','ask-links');
   function add(title,view,options={}){
@@ -111,14 +133,10 @@ function dashboardLinks(f,d,q,navigate){
   if(Object.hasOwn(d.nationalLeaders||{},key)&&!quad&&!national.has(key))add('National top 10','national',{metric:key,table:'ratings'});
   if(team&&f.teams.every(managed)&&d.statMeta.some(m=>m.key===key&&!['record','text'].includes(m.fmt)))
     add('Head-to-Head','h2h',{metric:key});
-  const mapKey=k=>basic.has(k)?k:Object.hasOwn(axes,k)&&(['winpct','ppg','papg'].includes(k)||Object.hasOwn(d.sourceChecksums||{},'data/seasons/'+d.season+'/inputs/national-regular-stats.json'))?axes[k]:null;
-  const keys=q.xField&&q.yField?[q.xField,q.yField]:q.fields;
-  const pair=[...new Set(keys.map(mapKey).filter(Boolean))];
-  if(q.display!=='map'&&f.teams.length>=2&&pair.length<2){
-    for(const key of ['adjd','adjo'])if(!pair.includes(key))pair.push(key);
+  if(f.map){
+    const {x,y,align}=f.map;
+    add('Quad Map','maps',{x,y,...(align?{}:{align:'0'}),...(team?{team}:{})});
   }
-  const [x,y]=pair;
-  if(x&&y)add('Quad Map','maps',{x,y,...(team?{team}:{})});
   return links;
 }
 

@@ -234,7 +234,7 @@ try{
   const reply=page.locator('.ask-reply').last();
   const ask=async (message,query)=>{
     if(!await page.locator('#ask-chat').isVisible())await page.locator('#ask-open').click();
-    await page.locator('#ask-reset').click();
+    if(await page.locator('#ask-reset').isVisible())await page.locator('#ask-reset').click();
     plan.queries=[{...teamPlan,teams:[],player:'',filters:[],years:[],mode:'overall',sortIntent:'literal',display:'auto',...query}];
     await send(message);
   };
@@ -267,13 +267,54 @@ try{
   assert.equal(await page.locator('#scheds .gm').count(),36);
   await page.goBack();
   await page.waitForFunction(()=>document.querySelectorAll('#scheds .gm').length===2);
+  // Both live plans returned five preview rows. The map uses the full season.
+  const prompt='Plot adjusted defense on X and adjusted offense on Y in 2027.';
+  const axes={fields:['adjd','adjo'],sort:'',limit:5,mode:'seasons'};
+  const mapPlan={...axes,display:'map',xField:'adjd',yField:'adjo'};
+  const startMaps=requests.length;
+  const answerText=()=>reply.evaluate(el=>el.firstChild.data);
+  for(const aligned of [true,false]){
+    await ask(prompt,aligned?mapPlan:{...axes,display:undefined});
+    const direction=aligned?'lower':'higher';
+    const text=await answerText();
+    assert.match(text,/2027 Quad Map shows all 138 FBS teams/);
+    assert.ok(text.includes('Adjusted defense (X) has '+direction+' values to the right'));
+    assert.match(text,/Adjusted offense \(Y\) has higher values at the top/);
+    assert.match(await reply.locator('details').textContent(),/138 matches.*Previewing 5\./);
+    assert.equal(await reply.locator('.ask-bar').count(),0);
+    await reply.getByText(/Quad Map ↗/).click();
+    await page.locator('#map-chart svg').waitFor();
+    assert.equal(await page.isChecked('#map-direction'),aligned);
+    assert.equal(await page.locator('#map-chart g[data-school]').count(),138);
+    assert.ok((await page.innerText('.map-axis-x')).includes(direction+' to the right'));
+    assert.match(await page.innerText('.map-axis-y'),/higher at the top/);
+    if(aligned)await page.uncheck('#map-direction');
+  }
+  assert.equal(requests.length,startMaps+2);
+  await page.reload();
+  await page.locator('#map-chart svg').waitFor();
+  assert.equal(await page.isChecked('#map-direction'),false);
+  await page.check('#map-direction');
+  await ask('Plot defense and offense in 2027 and explain the trend.',mapPlan);
+  const fact=requests.at(-1).facts[0];
+  assert.equal(fact.rows.length,5);
+  assert.equal(fact.map.count,138);
+  assert.equal(fact.map.valuesToRight,'lower');
+  assert.equal(fact.map.valuesAtTop,'higher');
+  await ask('Plot penalty yards per game and adjusted offense in 2027',{
+    ...mapPlan,xField:'penypg',fields:['penypg','adjo']});
+  assert.match(await answerText(),/136 of 138 FBS teams/);
+  await reply.getByText(/Quad Map ↗/).click();
+  await page.locator('#map-chart svg').waitFor();
+  assert.equal(await page.locator('#map-chart g[data-school]').count(),136);
   await ask('Plot yards allowed per game and yards gained per game in 2027',{display:'map',xField:'ydsaPg',yField:'ydsPg',fields:['ydsaPg','ydsPg'],sort:'ydsPg'});
-  await reply.getByText(/Quad Map/).click();
+  await reply.getByRole('link',{name:/Quad Map/}).click();
   await page.locator('#map-chart svg').waitFor();
   assert.equal(await page.inputValue('#map-x'),'ydsa');
   assert.equal(await page.inputValue('#map-y'),'yds');
   await ask('Plot AdjD and AdjO for the three schools',{display:'map',xField:'adjd',yField:'adjo',fields:['adjd','adjo'],teams:['WMU','EMU','CMU'],sort:'adjo'});
-  await reply.getByText(/2026 Quad Map/).click();
+  assert.match(await answerText(),/2026 Quad Map shows all 138[\s\S]*2027 Quad Map shows all 138/);
+  await reply.getByRole('link',{name:/2026 Quad Map/}).click();
   await page.locator('#map-chart svg').waitFor();
   assert.equal(await page.inputValue('#map-x'),'adjd');
   assert.equal(await page.inputValue('#map-y'),'adjo');

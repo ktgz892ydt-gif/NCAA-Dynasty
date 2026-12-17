@@ -1,5 +1,5 @@
 import {query} from './ask-data.js?v=20261216-2';
-import {present} from './ask-results.js?v=20261216-2';
+import {present,attachMaps} from './ask-results.js?v=20261217-1';
 
 const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
 const $=id=>document.getElementById('ask-'+id);
@@ -25,7 +25,8 @@ function showSources(facts){
     }
     const year=f.previousYear?f.previousYear+' → '+f.year:f.year;
     detail.append(text('b',year+' · '+f.scope));
-    detail.append(text('p',f.matched+' matches from '+f.eligible+' eligible rows. Showing '+f.rows.length+'.'+(f.available>f.eligible?' Some values are missing.':'')));
+    if(f.map)detail.append(text('p',f.map.description));
+    detail.append(text('p',f.matched+' matches from '+f.eligible+' eligible rows. Previewing '+f.rows.length+'.'+(f.available>f.eligible?' Some values are missing.':'')));
     for(const [field,stats] of Object.entries(f.summary||{})){
       detail.append(text('p',field+' · '+Object.entries(stats).map(([k,v])=>k+' '+v).join(' · ')));
     }
@@ -78,6 +79,18 @@ function fitPayload(payload,limit){
   return compact;
 }
 
+// Answer simple plot requests using the chart itself. Keep additional analysis
+// on the normal path with the map coverage and orientation included.
+function mapAnswer(message,results){
+  if(results.length!==1)return '';
+  const {q,items}=results[0];
+  if(q.display!=='map'||q.kind!=='teams'||q.filters.length||q.summarize?.length||
+     /\b(why|who|which|how many|explain|analy[sz]e|compare|describe|interpret|identify|ranked|outliers?|extremes?|correlation|trend|stands? out)\b/i.test(message))return '';
+  const seasons=items.filter(f=>!f.year.includes(','));
+  if(!seasons.length||seasons.some(f=>!f.map))return '';
+  return seasons.map(f=>f.map.description).join('\n\n');
+}
+
 function action(name,path,fn){
   const button=text('button',name);button.type='button';
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -86,7 +99,7 @@ function action(name,path,fn){
   svg.append(line);button.prepend(svg);button.onclick=fn;return button;
 }
 
-export function mountAsk({seasons,dataset,navigate}){
+export function mountAsk({seasons,dataset,navigate,mapAlignment}){
   const dialog=$('chat'),input=$('input'),log=$('log'),scroll=$('scroll');
   const history=[],extra=new Map(),years=seasons.map(s=>s.id);
   let pending=null,nextYears=null,finishTyping=null;
@@ -303,12 +316,18 @@ export function mountAsk({seasons,dataset,navigate}){
             const diff=batch?q.mode==='change'&&change:change;
             const combine=batch?!diff&&!byYear&&q.mode!=='seasons'&&selectedData.length>1:overall;
             const visual={...q};
-            if(!visual.display&&/\b(chart|graph|plot)\b/i.test(message))visual.display='bar';
+            // Older plans sometimes return only an ordered pair of fields.
+            if(!visual.display||visual.display==='auto'){
+              if(visual.kind==='teams'&&visual.fields.length>=2&&/\b(quad ?map|scatter ?plot|plot|x[- ]axis)\b/i.test(message))
+                visual.display='map';
+              else if(!visual.display&&/\b(chart|graph|plot)\b/i.test(message))visual.display='bar';
+            }
             if(visual.kind==='teams'&&['bar','map'].includes(visual.display)){
               const fields=[...new Set([...q.fields,q.xField,q.yField].filter(Boolean))];
               visual.fields=fields;
             }
             const rows=query(visual,selectedData,{overall:combine,change:diff});
+            attachMaps(rows,selectedData,visual,mapAlignment());
             results.push({q:visual,data:selectedData,items:rows});
             facts.push(...rows.map(row=>({...label,...row})));
           }catch(error){
@@ -321,7 +340,7 @@ export function mountAsk({seasons,dataset,navigate}){
         status('Writing the answer…');
         const payload=fitPayload({...context,facts},23900);
         facts=payload.facts;
-        answer=(await post('answer',payload)).answer;
+        answer=mapAnswer(message,results) || (await post('answer',payload)).answer;
       }
       signal.throwIfAborted();
       if(!answer)throw Error('Please rephrase that question.');

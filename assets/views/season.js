@@ -1,4 +1,4 @@
-import {createQuadMap} from './quad-map.js?v=20261216-2';
+import {createQuadMap} from './quad-map.js?v=20261217-1';
 // Each mount owns its DOM and global event subscriptions. Destroy before switching seasons.
 export function mountSeason(root,DATA,initial={},onView=()=>{}){
 const events=new AbortController();

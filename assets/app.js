@@ -1,4 +1,4 @@
-import {mountSeason} from './views/season.js?v=20261216-2';
+import {mountSeason} from './views/season.js?v=20261217-1';
 import {renderHistory} from './views/history.js';
 const $=s=>document.querySelector(s);
 const panel=$('#season-panel'), tabs=$('#season-tabs'), status=$('#load-status'), historyPanel=$('#history-panel');
@@ -15,7 +15,7 @@ function message(text,retry){
   status.replaceChildren(document.createTextNode(text));
   if(retry){const b=document.createElement('button');b.className='ghost';b.textContent='Retry';b.onclick=retry;status.append(' ',b);}
 }
-const options=['team','quad','site','result','weeks','metric','sort','order','category','x','y','table','teams','players'];
+const options=['team','quad','site','result','weeks','metric','sort','order','category','x','y','align','table','teams','players'];
 function address(season,view,mode='push',params=new URLSearchParams()){
   const url=new URL(location.href);url.searchParams.set('season',season);url.searchParams.set('view',view);
   for(const k of options){
@@ -60,7 +60,7 @@ async function selectSeason(id,view=null,mode='push',params=new URLSearchParams(
     const initial={...previous,view:section,params};
     const key=params.get('metric');
     if(section==='maps'&&params.has('x')&&params.has('y')){
-      initial.mapState={requested:true,x:params.get('x'),y:params.get('y'),team:params.get('team')};
+      initial.mapState={requested:true,align:params.get('align')!=='0',x:params.get('x'),y:params.get('y'),team:params.get('team')};
     }
     if(section==='national'){
       if(Object.hasOwn(d.nationalLeaders||{},key))initial.natStat=key;
@@ -120,7 +120,11 @@ async function start(){
     }
     mark();await fromUrl('replace');
     // Keep the dashboard independent of the optional chat.
-    import('./ask.js?v=20261216-2').then(({mountAsk})=>mountAsk({seasons,dataset,navigate:params=>selectSeason(params.get('season'),params.get('view'),'push',params)})).catch(()=>console.warn('Ask Dynasty is unavailable.'));
+    import('./ask.js?v=20261217-1').then(({mountAsk})=>mountAsk({
+      seasons,dataset,
+      mapAlignment:()=>current?.state().mapState?.align??true,
+      navigate:params=>selectSeason(params.get('season'),params.get('view'),'push',params)
+    })).catch(()=>console.warn('Ask Dynasty is unavailable.'));
   }catch(error){message(`Unable to load seasons. ${error.message}`,start);}
 }
 start();

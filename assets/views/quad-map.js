@@ -35,6 +35,43 @@ function metrics(metadata){
   ]) add(id,label,r=>r[id],lower,unit);
   return all;
 }
+// Use the same eligibility, metric validation and orientation for chat and the SVG.
+const mapField=data=>data.ratings.filter(r=>!r.syn && r.g>0);
+const plotted=(field,x,y)=>field.filter(r=>x.values.has(r.t)&&y.values.has(r.t));
+const flipped=(metric,align)=>align&&metric.lower;
+function mapMetrics(data,field,stats){
+  return metrics(data.statMeta).filter(m=> {
+    m.values=new Map();
+    m.invalid=[];
+    for(const row of field){
+      const v=m.get(row,stats[row.t]||{});
+      if(!Number.isFinite(v))continue;
+      if(m.unit==='%'&&(v<0||v>100)){
+        m.invalid.push(row.t);
+        continue;
+      }
+      m.values.set(row.t,v);
+    }
+    return m.values.size>=2;
+  });
+}
+
+export function describeMap({season,stats={}},x,y,align){
+  const field=mapField(season);
+  const available=mapMetrics(season,field,stats);
+  const mx=available.find(m=>m.id===x),my=available.find(m=>m.id===y);
+  if(!mx||!my||mx===my)return null;
+  const count=plotted(field,mx,my).length;
+  if(count<2)return null;
+  const coverage=count===field.length?'all '+count:count+' of '+field.length;
+  const horizontal=flipped(mx,align)?'lower':'higher';
+  const vertical=flipped(my,align)?'lower':'higher';
+  return {x,y,align,count,total:field.length,valuesToRight:horizontal,valuesAtTop:vertical,
+    description:'The '+season.season+' Quad Map shows '+coverage+' FBS teams. '+
+      mx.name+' (X) has '+horizontal+' values to the right. '+
+      my.name+' (Y) has '+vertical+' values at the top.'};
+}
+
 function split(values,method){
   if(method==='mean')return values.reduce((a,b)=>a+b,0)/values.length;
   const sorted=[...values].sort((a,b)=>a-b),mid=Math.floor(values.length/2);
@@ -96,7 +133,7 @@ export function createQuadMap(root,data,previous={},signal){
   const chart=find('chart'),readout=find('readout'),summary=find('summary'),status=find('status');
   const zoom=find('zoom');
   let logosAvailable=true;
-  const field=data.ratings.filter(r=>!r.syn && r.g>0);
+  const field=mapField(data);
   const schools=new Map(data.teamConfig.map(t=>[t.canonical,t]));
   const path='data/seasons/'+data.season+'/inputs/national-regular-stats.json';
   const hasStats=Object.hasOwn(data.sourceChecksums||{},path);
@@ -116,20 +153,7 @@ export function createQuadMap(root,data,previous={},signal){
       }
     }else coverageNote='National yardage and other detailed team totals are unavailable for this season.';
     if(signal.aborted)return;
-    available=metrics(data.statMeta).filter(m=> {
-      m.values=new Map();
-      m.invalid=[];
-      for(const row of field){
-        const v=m.get(row,stats[row.t]||{});
-        if(!Number.isFinite(v))continue;
-        if(m.unit==='%'&&(v<0||v>100)){
-          m.invalid.push(row.t);
-          continue;
-        }
-        m.values.set(row.t,v);
-      }
-      return m.values.size>=2;
-    });
+    available=mapMetrics(data,field,stats);
     if(available.length<2){status.textContent='This season needs more team data to draw a map.';return;}
     for(const m of available){
       const label=m.name+(m.values.size<field.length?' ('+m.values.size+' teams)':'');
@@ -175,8 +199,8 @@ export function createQuadMap(root,data,previous={},signal){
     for(const [axis,other] of [[x,y],[y,x]]){
       for(const option of axis.options)option.disabled=option.value===other.value;
     }
-    const flipX=direction.checked&&mx.lower,flipY=direction.checked&&my.lower;
-    points=field.filter(r=>mx.values.has(r.t)&&my.values.has(r.t)).map(r=>{
+    const flipX=flipped(mx,direction.checked),flipY=flipped(my,direction.checked);
+    points=plotted(field,mx,my).map(r=>{
       const a=mx.values.get(r.t),b=my.values.get(r.t);
       return {name:r.t,school:schools.get(r.t),a,b,detail:r.t+' ('+r.w+'–'+r.l+') · '+mx.name+' '+format(mx,a)+' · '+my.name+' '+format(my,b)};
     });
