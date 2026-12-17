@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker.js';
 import {pooled,preference} from '../assets/ask-metrics.js';
 import {query} from '../assets/ask-data.js';
+import {periodFor,lookupYears,retainFilters} from '../assets/ask-context.js';
 const read=f=>JSON.parse(readFileSync(f));
 const seasons=[2026,2027].map(year=>({season:read('data/seasons/'+year+'/season.json')}));
 const last=seasons[1];
@@ -107,6 +108,37 @@ assert.equal(pooled('d3pct',[{d3c:0,d3a:1},{d3a:2}]),null);
 for(const m of last.season.statMeta)assert.equal(preference(m.key,last.season.statMeta),m.higherBetter);
 console.log('Season queries and overall team records passed.');
 
+// Conversation dates stay independent of the current dashboard and model guesses.
+const calendar=['2026','2027','2028','2029'];
+const previous={years:['2027']};
+const resolve=(message,q={},prior=previous)=>lookupYears(message,periodFor(message,calendar,prior),q,prior);
+for(const [message,expected] of [
+  ['And the following season?','2028'],['How about the year after?','2028'],
+  ['The year before?','2026'],['Go back to Eastern.','2027'],
+  ['Do the same for Western.','2027'],['Their overall record that year?','2027'],
+  ['What about this season?','2029'],['Now just 2026','2026']
+])assert.deepEqual(resolve(message,{years:['2029']}),[expected]);
+assert.deepEqual(resolve('What about the offense?',{usePreviousPeriod:true}),['2027']);
+assert.deepEqual(resolve('Who leads in rushing?',{usePreviousPeriod:false,years:['2027']}),calendar);
+assert.deepEqual(resolve('Do the same for all seasons',{usePreviousPeriod:true}),calendar);
+assert.deepEqual(resolve('What about overall?',{usePreviousPeriod:true}),calendar);
+assert.deepEqual(resolve('Who passed for 2027 yards?',{yearPhrase:'2027',years:['2027']}),calendar);
+assert.deepEqual(resolve('Compare 2026 through 2028.'),calendar.slice(0,3));
+assert.deepEqual(resolve('All seasons except 2026'),calendar.slice(1));
+assert.deepEqual(resolve('Now compare 2026 to 2028',{yearPhrase:'2028'}),['2028']);
+assert.throws(()=>resolve('The following season?',{},{years:['2029']}),/Available seasons/);
+assert.throws(()=>resolve('Previous season?',{},{years:['2026']}),/Available seasons/);
+assert.throws(()=>resolve('The next season?',{},{years:calendar}),/Which season/);
+assert.throws(()=>resolve('That season?',{},null),/Which season/);
+const priorGame={kind:'games',category:'',teams:['EMU'],filters:[{field:'margin',op:'<=',value:'8'}]};
+const swap={...priorGame,teams:['WMU'],filters:[]};
+const memory={lookups:[priorGame]};
+assert.deepEqual(retainFilters('Do the same for Western.',swap,memory).filters,priorGame.filters);
+assert.equal(retainFilters('Do the same for Western without a cutoff.',swap,memory),swap);
+assert.equal(retainFilters('Do the same for Western.',swap,{lookups:[priorGame,priorGame]}),swap);
+assert.deepEqual(retainFilters('Do the same for Western.',{...swap,kind:'teams'},memory).filters,[]);
+console.log('Relative periods, continuations, resets and unavailable years passed.');
+
 const db=new DatabaseSync(':memory:');
 const env={OPENAI_API_KEY:'fake-key',LIMITS:{
   prepare(sql){const s=db.prepare(sql);return {run:()=>s.run(),bind:(...args)=>({run:()=>({meta:s.run(...args)})})};}
@@ -129,7 +161,7 @@ assert.equal((await request({method:'OPTIONS'})).status,204);
 assert.equal((await request({env:{}})).status,503);
 assert.equal((await request({env:{LIMITS:env.LIMITS}})).status,503);
 assert.equal((await request({env:{OPENAI_API_KEY:'fake-key'}})).status,503);
-assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-1',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
+assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-2',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
 assert.equal((await request({origin:'https://someone.example'})).status,403);
 assert.equal((await request({payload:{question:'x'.repeat(501),selected:'2027'}})).status,400);
 assert.equal(calls.length,0);
@@ -145,6 +177,8 @@ assert.ok(schema.items.required.includes('display'));
 assert.ok(schema.items.required.includes('xField'));
 assert.ok(schema.items.required.includes('yField'));
 assert.ok(schema.items.required.includes('yearPhrase'));
+assert.ok(schema.items.required.includes('usePreviousPeriod'));
+assert.equal(schema.items.properties.usePreviousPeriod.type,'boolean');
 assert.ok(schema.items.required.includes('filterStage'));
 const answer=await request({path:'answer',payload:{question:'Compare WMU and CMU',facts:[select({})],queryVersion:2}});
 assert.equal((await answer.json()).answer,'Answer');

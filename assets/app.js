@@ -120,7 +120,7 @@ async function start(){
     }
     mark();await fromUrl('replace');
     // Keep the dashboard independent of the optional chat.
-    import('./ask.js?v=20261217-2').then(({mountAsk})=>mountAsk({
+    import('./ask.js?v=20261217-3').then(({mountAsk})=>mountAsk({
       seasons,dataset,
       mapAlignment:()=>current?.state().mapState?.align??true,
       navigate:params=>selectSeason(params.get('season'),params.get('view'),'push',params)

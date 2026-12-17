@@ -23,7 +23,7 @@ try{
       const body=req.postDataJSON();
       requests.push(body);
       if(url.pathname==='/plan')return route.fulfill({headers,json:{plan}});
-      if(body.facts[0].gameSummary&&body.facts.some(f=>f.lookup===2)){
+      if(body.facts[0].gameSummary&&body.facts.some(f=>f.lookup===2&&f.rows?.[0]?.pyds)){
         const games=body.facts.filter(f=>f.lookup===1);
         const wins=games.reduce((n,f)=>n+f.gameSummary.wins,0);
         const losses=games.reduce((n,f)=>n+f.gameSummary.losses,0);
@@ -116,8 +116,10 @@ try{
   assert.equal(await page.locator('.ask-reply').count(),3);
   plan.years=[];
   await send('What about Central?');
-  assert.equal(requests.at(-2).selected,'all seasons');
-  assert.deepEqual(factYears(),allYears);
+  // A tab switch does not clear the preceding 2026 comparison.
+  assert.deepEqual(requests.at(-2).previous.years,['2026']);
+  assert.deepEqual(factYears(),['2026']);
+  assert.equal(requests.at(-1).selected,'2026');
   await page.locator('#ask-reset').click();
   assert.equal(await page.locator('.ask-reply').count(),0);
   assert.ok(await page.locator('#ask-input').evaluate(e=>e===document.activeElement));
@@ -125,6 +127,7 @@ try{
   await send('Compare all seasons for Western.');
   assert.deepEqual(requests.at(-1).facts.map(f=>f.year),['2026','2027']);
   assert.deepEqual(requests.at(-2).history,[]);
+  assert.equal(requests.at(-2).previous,undefined);
   await page.locator('#ask-reset').click();
   const before=requests.length;
   assert.match(await send('2027'),/about 2027/);
@@ -238,7 +241,61 @@ try{
     plan.queries=[{...teamPlan,teams:[],player:'',filters:[],years:[],mode:'overall',sortIntent:'literal',display:'auto',...query}];
     await send(message);
   };
+  // Reproduce the two failed continuations from live chat. Use the browser's
+  // actual query results, including the writer's input and the visible tables.
+  const games={...teamPlan,kind:'games',matchups:'independent',sort:'wk',direction:'asc',limit:15,
+    fields:['wk','opponent','pf','pa','result'],teams:['CMU'],mode:'seasons'};
+  await ask('Compare the three teams in 2026.',{teams:['WMU','CMU','EMU'],fields:['record'],sort:''});
+  const bestGame={...games,sort:'oppFoot',fields:[...games.fields,'oppFoot'],limit:1,
+    years:['2027'],yearPhrase:'the following season'};
+  plan.queries=['W','L'].map(value=>({...bestGame,direction:value==='W'?'asc':'desc',
+    filters:[{field:'result',op:'=',value}]}));
+  await send('How about the following season? Give me the best win and worst loss for your pick, using opponent FOOT rank.');
+  assert.equal(requests.at(-2).selected,'2027');
+  assert.deepEqual(factYears(),['2027','2027']);
+  assert.deepEqual(requests.at(-1).facts.map(f=>f.rows[0].oppFoot),[14,54]);
+  assert.equal(await reply.locator('table').count(),2);
+  assert.match(await reply.locator('table').first().innerText(),/Western Michigan/);
+  assert.match(await reply.locator('table').last().innerText(),/Michigan State/);
+  assert.equal(await reply.locator('.ask-periods button').count(),0);
+  assert.ok((await reply.locator('a').evaluateAll(links=>links.map(l=>l.href))).every(h=>h.includes('season=2027')));
+  await reply.locator('summary').click();
+  assert.doesNotMatch(await reply.locator('details').innerText(),/2026/);
   await page.setViewportSize({width:390,height:844});
+  const margin={field:'margin',op:'<=',value:'8'};
+  const close={...games,teams:['EMU'],filters:[margin],yearPhrase:'that year',years:['2027']};
+  await ask('Was Eastern’s defense good in 2027?',{teams:['EMU'],fields:['adjd'],sort:''});
+  plan.queries=[close];
+  await send('How did they do in games decided by eight or fewer points that year?');
+  assert.deepEqual(factYears(),['2027']);
+  plan.queries=['WMU','EMU'].map(team=>({...close,teams:[team],filters:[],yearPhrase:'',usePreviousPeriod:true}));
+  await send('Do the same for Western, then compare the two.');
+  assert.deepEqual(requests.at(-2).previous.lookups[0].filters,[margin]);
+  assert.deepEqual(requests.at(-2).previous.lookups[0].teams,['EMU']);
+  assert.deepEqual(factYears(),['2027','2027']);
+  assert.deepEqual(requests.at(-1).facts.map(f=>[f.gameSummary.wins,f.gameSummary.losses]),[[2,0],[2,7]]);
+  assert.deepEqual(await reply.locator('h3').allTextContents(),['2027 · Western Michigan · Game results','2027 · Eastern Michigan · Game results']);
+  // A stale, over-broad plan cannot override a continuing question.
+  plan.queries=[{...teamPlan,teams:['EMU'],years:allYears,fields:['record'],sort:''},
+    {...close,yearPhrase:'',years:allYears,filters:[margin,{field:'result',op:'=',value:'L'}]}];
+  await send('Go back to Eastern. What if they had won all those close losses?');
+  assert.deepEqual(factYears(),['2027','2027']);
+  assert.equal(requests.at(-1).facts[0].rows[0].record,'4-8');
+  assert.equal(requests.at(-1).facts[1].matched,7);
+  assert.equal(await reply.locator('table').last().locator('tbody tr').count(),7);
+  plan.queries=[{...teamPlan,teams:['EMU'],fields:['ppg'],sort:'',usePreviousPeriod:true}];
+  await send('Was their scoring the problem?');
+  assert.deepEqual(factYears(),['2027']);
+  assert.equal(requests.at(-1).selected,'2027');
+  assert.deepEqual(requests.at(-1).scope.years,['2027']);
+  plan.queries=[{...close,yearPhrase:'',usePreviousPeriod:true,filters:[{...margin,value:'3'}]}];
+  await send('What if we only count games decided by three points or less?');
+  assert.deepEqual(factYears(),['2027']);
+  assert.equal(requests.at(-1).facts[0].matched,3);
+  assert.equal(await reply.locator('table tbody tr').count(),3);
+  plan.queries=[{...teamPlan,teams:['CMU'],mode:'seasons',usePreviousPeriod:false}];
+  await send('How many passing yards did Central have?');
+  assert.deepEqual(factYears(),allYears);
   await ask('Who has the best fourth-down defense?',{sort:'d4pcta',fields:['d4pcta','d4ca','d4aa'],sortIntent:'best'});
   assert.ok(requests.at(-2).lowerBetter.includes('d4pcta'));
   assert.ok(requests.at(-2).neutral.includes('p2r'));

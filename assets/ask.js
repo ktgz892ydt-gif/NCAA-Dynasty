@@ -1,5 +1,6 @@
+import {periodFor,lookupYears,remember,retainFilters} from './ask-context.js?v=20261217-3';
 import {query} from './ask-data.js?v=20261217-2';
-import {present,attachMaps} from './ask-results.js?v=20261217-1';
+import {present,attachMaps} from './ask-results.js?v=20261217-3';
 
 const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
 const $=id=>document.getElementById('ask-'+id);
@@ -45,21 +46,11 @@ function showSources(facts){
   return detail;
 }
 
-// Resolve season choices independently of the dashboard's active tab.
-function seasonChoice(question,years){
-  if(/^(?:all|both)[.!?]?$/i.test(question))return years;
-  const named=[...new Set(question.match(/\b20\d{2}\b(?!\s*(?:yards?|yds?|points?|passes|attempts)\b)/gi)||[])];
-  if(named.length===2&&/20\d{2}\s*(?:through|to|[-–—])\s*20\d{2}/i.test(question)&&named.every(y=>years.includes(y))){
-    const [a,b]=named.sort();return years.filter(y=>y>=a&&y<=b);
-  }
-  if(named.length===1&&years.includes(named[0])){
-    if(/\bsince\s+20\d{2}\b/i.test(question))return years.filter(y=>y>=named[0]);
-    if(/\b(?:except|excluding)\s+20\d{2}\b/i.test(question))return years.filter(y=>y!==named[0]);
-  }
-  if(named.length)return named;
-  if(/\b(?:all|both|every|across)\s+(?:published |available )?(?:years?|seasons?)\b|\ball[- ]time\b/i.test(question))return years;
-  if(/\b(?:latest|most recent|current|this) (?:year|season)\b/i.test(question))return years.slice(-1);
-  return [];
+function requestPeriod(scope,years,overall,change){
+  return {
+    selected:scope.length===years.length&&years.length>1?'all seasons':scope.join(', '),
+    scope:{years:scope,mode:scope.length===1?'season results':overall?'overall across all selected seasons':change?'change':'season results'}
+  };
 }
 
 const bytes=value=>new TextEncoder().encode(JSON.stringify(value)).length;
@@ -67,6 +58,7 @@ function fitPayload(payload,limit){
   // Keep the current question, coverage and exact counts ahead of old turns and sample rows.
   const compact={...payload,history:[...payload.history]};
   while(bytes(compact)>limit&&compact.history.length)compact.history.shift();
+  if(compact.previous&&bytes(compact)>limit)compact.previous={years:compact.previous.years};
   if(compact.facts){
     compact.facts=compact.facts.map(f=>({...f,rows:f.rows?.slice()}));
     while(bytes(compact)>limit){
@@ -102,7 +94,7 @@ function action(name,path,fn){
 export function mountAsk({seasons,dataset,navigate,mapAlignment}){
   const dialog=$('chat'),input=$('input'),log=$('log'),scroll=$('scroll');
   const history=[],extra=new Map(),years=seasons.map(s=>s.id);
-  let pending=null,nextYears=null,finishTyping=null;
+  let pending=null,nextYears=null,previous=null,finishTyping=null;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   $('launch').hidden=false;
   const bottom=()=>{scroll.scrollTop=scroll.scrollHeight;};
@@ -130,7 +122,7 @@ export function mountAsk({seasons,dataset,navigate,mapAlignment}){
   function reset(){
     finishTyping?.({discard:true});
     pending?.abort();pending=null;busy(false);
-    history.length=0;nextYears=null;input.value='';$('help').open=false;
+    history.length=0;nextYears=null;previous=null;input.value='';$('help').open=false;
     log.replaceChildren();resizeInput();
     status('');input.focus();
   }
@@ -239,18 +231,16 @@ export function mountAsk({seasons,dataset,navigate,mapAlignment}){
     if(/sk-(?:proj-)?[A-Za-z0-9_-]{20,}/.test(message)){
       status('Please remove the API key from your question.');return;
     }
-    const named=seasonChoice(message,years);
-    if(named.some(y=>!years.includes(y))){
-      status('Available seasons: '+years.join(', ')+'.');return;
-    }
+    let period;
+    try{period=periodFor(message,years,previous,nextYears);}
+    catch(error){status(error.message);return;}
+    const {named,years:scope}=period;
     const onlyYear=named.length && !message.replace(/\b(?:the|in|for|seasons?|years?|please|and|all|both|every|latest|most recent|current|this|20\d{2})\b|[\s,.!?&-]/gi,'');
     if(onlyYear&&!history.length){
       nextYears=named;
       exchange(message,'What would you like to know about '+named.join(' and ')+'?');
       return;
     }
-    // A standalone opening year applies to the next question.
-    const scope=named.length?named:nextYears||years;
     const entries=seasons.filter(s=>scope.includes(s.id));
     const byYear=/\b(?:by (?:year|season)|each (?:year|season)|year[- ](?:over|by)[- ]year|season[- ]by[- ]season|single[- ]season)\b/i.test(message);
     const change=/\b(?:improv\w*|declin\w*|chang\w*|regress\w*|increase\w*|decrease\w*|(?:gained|dropped|jumped) (?:the most |[0-9]+ )?(?:spots|places)|delta|got(?:ten)? (?:better|worse))\b/i.test(message);
@@ -260,9 +250,8 @@ export function mountAsk({seasons,dataset,navigate,mapAlignment}){
     const request=new AbortController();
     const {signal}=request;
     pending=request;busy(true);status('Reading your question…');
-    const selected=scope.length===years.length&&years.length>1?'all seasons':scope.join(', ');
-    const context={question:message,selected,history:history.slice(-6),queryVersion:2,
-      scope:{years:entries.map(s=>s.id),mode:overall?'overall across all selected seasons':change?'change':'season results'}};
+    const context={question:message,history:history.slice(-6),queryVersion:2,
+      ...requestPeriod(entries.map(s=>s.id),years,overall,change)};
     async function post(route,payload){
       signal.throwIfAborted();
       const result=await fetch(worker+'/'+route,{method:'POST',signal,credentials:'omit',redirect:'error',
@@ -291,31 +280,29 @@ export function mountAsk({seasons,dataset,navigate,mapAlignment}){
           categories[key]=[...new Set([...(categories[key]||[]),...block.columns])];
         }
       }
-      const {plan}=await post('plan',{years:context.scope.years,categories,teamFields,lowerBetter:[...lower],neutral:[...neutral],leaderKeys:[...leaderKeys]});
+      const {plan}=await post('plan',{previous:previous||undefined,years:context.scope.years,categories,teamFields,lowerBetter:[...lower],neutral:[...neutral],leaderKeys:[...leaderKeys]});
       signal.throwIfAborted();
       const results=[];
-      let answer=plan.clarification,facts;
+      let answer=plan.clarification,facts,resolved;
       const batch=Array.isArray(plan.queries);
       const queries=batch?plan.queries:plan.kind==='clarify'?[]:[plan];
       if(queries.length){
         if(queries.length>4)throw Error('Please split this into two questions.');
         status('Checking the dynasty data…');
-        const data=await Promise.all(entries.map(load));
+        const periods=queries.map(q=>lookupYears(message,period,q,previous));
+        const needed=entries.filter(e=>periods.some(p=>p.includes(e.id)));
+        const data=await Promise.all(needed.map(load));
         signal.throwIfAborted();
         facts=[];
         for(const [i,q] of queries.entries()){
-          // Only explicit phrases in this message may narrow the available years.
-          const phrase=q.yearPhrase?.trim().toLowerCase();
-          const scoped=batch&&phrase&&message.toLowerCase().includes(phrase)&&
-            /\b(?:20\d{2}|(?:first|last|most recent|latest|previous|earliest|current|same|that|prior|opening|final|past|this)\b.*(?:years?|seasons?)|since)\b/.test(phrase);
-          const selectedData=scoped&&q.years?.length?data.filter(d=>q.years.includes(String(d.season.season))):data;
+          const selectedData=data.filter(d=>periods[i].includes(String(d.season.season)));
           const subject=[q.category||q.kind,...q.teams,q.player].filter(Boolean).join(' · ');
           const label=queries.length>1?{lookup:i+1,subject}:{};
           try{
-            if(!selectedData.length||scoped&&q.years.some(y=>!scope.includes(y)))throw Error('Available seasons: '+scope.join(', ')+'.');
-            const diff=batch?q.mode==='change'&&change:change;
+            if(!selectedData.length)throw Error('Available seasons: '+scope.join(', ')+'.');
+            const diff=selectedData.length>1&&change&&(!batch||q.mode==='change');
             const combine=batch?!diff&&!byYear&&q.mode!=='seasons'&&selectedData.length>1:overall;
-            const visual={...q};
+            const visual={...retainFilters(message,q,previous)};
             // Older plans sometimes return only an ordered pair of fields.
             if(!visual.display||visual.display==='auto'){
               if(visual.kind==='teams'&&visual.fields.length>=2&&/\b(quad ?map|scatter ?plot|plot|x[- ]axis)\b/i.test(message))
@@ -338,14 +325,17 @@ export function mountAsk({seasons,dataset,navigate,mapAlignment}){
         }
         if(facts.every(f=>f.unavailable))throw Error([...new Set(facts.map(f=>f.unavailable))].join(' '));
         status('Writing the answer…');
-        const payload=fitPayload({...context,facts},23900);
+        // Use the executed lookups for the writer, tables and the next turn.
+        resolved=remember(results,years);
+        const payload=fitPayload({...context,...requestPeriod(resolved.years,years,overall,change),facts},23900);
         facts=payload.facts;
         answer=mapAnswer(message,results) || (await post('answer',payload)).answer;
       }
       signal.throwIfAborted();
       if(!answer)throw Error('Please rephrase that question.');
-      nextYears=null;outgoing.remove();
+      outgoing.remove();
       exchange(message,answer,facts,results);
+      if(resolved){previous=resolved;nextYears=null;}
     }catch(err){
       outgoing.remove();
       if(pending!==request)return;

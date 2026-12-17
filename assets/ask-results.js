@@ -203,7 +203,7 @@ function grid(f,d,q){
         cell.textContent=fmt(r[k],k==='value'?q.category:k,d)+(k==='name'&&r.estimated?' (est.)':'');
       }
     }
-    summary.textContent=visible.length===rows.length?rows.length+' results':visible.length+' of '+rows.length+' results';
+    summary.textContent=rows.length===1?'1 result':visible.length===rows.length?rows.length+' results':visible.length+' of '+rows.length+' results';
     if(visible.length<rows.length&&sort&&rows[visible.length-1][sort]===rows[visible.length][sort])summary.textContent+=' · tie at cutoff';
     more.hidden=visible.length===rows.length;
     more.textContent='Show '+Math.min(25,rows.length-visible.length)+' more';
@@ -252,7 +252,14 @@ export function present(results,navigate){
       scope.textContent=same?scope.textContent.replace(main.year,period):valid.map(f=>describe(f,d,q)).join(' • ');
     }
     const section=element('section'),controls=element('div','','ask-periods'),panel=element('div');
-    if(results.length>1)section.append(element('h3',q.kind==='games'?'Game results':q.category||label(q.fields[0]||q.kind,d)));
+    if(results.length>1){
+      const heading=q.kind==='games'?'Game results':q.kind==='teams'&&q.fields.includes('w')&&q.fields.includes('l')
+        ?'Record':q.category||label(q.fields[0]||q.kind,d);
+      const team=main.teams?.length===1?main.teams[0]:'';
+      const result=main.filters?.find(f=>f.k==='result'&&f.op==='=')?.v;
+      const title=q.kind==='games'&&result?({W:'Wins',L:'Losses',T:'Ties'}[result]||heading):heading;
+      section.append(element('h3',[valid.length===1?main.year:'',team,title].filter(Boolean).join(' · ')));
+    }
     section.append(controls,panel);
     const split=valid.filter(f=>!f.year.includes(','));
     const choices=valid.slice();
@@ -268,7 +275,7 @@ export function present(results,navigate){
           f.eligible<f.available?f.eligible+' of '+f.available+' eligible':'';
         if(note&&(f!==main||!f.matched))panel.append(element('div',note,'ask-coverage'));
       }
-      if(f.rows?.length&&q.kind!=='programs'&&(f.rows.length>1||choices.length>1||['table','bar','map'].includes(q.display)))
+      if(f.rows?.length&&q.kind!=='programs'&&(results.length>1||f.rows.length>1||choices.length>1||['table','bar','map'].includes(q.display)))
         panel.append(grid(f,season,q));
       const links=dashboardLinks(f,season,q,navigate);
       if(f.year.includes(',')&&q.kind==='teams'){
