@@ -54,6 +54,24 @@ try{
   assert.deepEqual(await cells(1),ranks);
   await page.getByRole('tab',{name:'2026'}).click();
   await page.waitForURL('**season=2026**');
+  for(const category of ['DEFENSE','TACKLES FOR LOSS']){
+    await pick.selectOption(category);
+    assert.match(await page.locator('#lead-note').innerText(),/52 confirmed, 66 inferred, 282 unverified/);
+    for(const [name,school,detail] of [['J.Hayden','Purdue','transfer'],['C.Willich','Iowa State','share colors']]){
+      await table.getByRole('button',{name:'Why is '+school+' inferred for '+name+'?'}).click();
+      assert.ok((await page.locator('#measure-detail').innerText()).includes(detail));
+      await page.keyboard.press('Escape');
+    }
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+    for(const desc of [false,true]){
+      await sort('Team').click();
+      const teams=(await cells(3)).map(t=>t.replace(/ Inferred$/,''));
+      assert.equal(teams.at(-1),'Unverified');
+      assert.ok(teams.includes('Purdue')&&teams.includes('Western Michigan'));
+      const known=teams.filter(t=>t!=='Unverified');
+      assert.deepEqual(teams.slice(0,known.length),known.sort((a,b)=>(desc?-1:1)*a.localeCompare(b,'en',{sensitivity:'base'})));
+    }
+  }
   await pick.selectOption('RECEIVING');
   await sort('AIR YDS').click();
   assert.equal((await cells(3)).length,400);

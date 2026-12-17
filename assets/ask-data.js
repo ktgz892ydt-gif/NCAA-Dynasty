@@ -145,7 +145,8 @@ function select(d,p,stats,combined,combine){
     if(!block?.rows)throw new MissingSeasonData('That player category is unavailable for '+year+'.');
     rows=block.rows.map((r,i)=>({capturedRank:i+1,name:r.name,team:r.team,pos:r.pos,estimated:!!r.estimate,...r.values}));
     base=['name','team','pos','estimated','capturedRank'];
-    scope=category+' · captured players only. '+rows.filter(r=>!r.team).length+' rows lack schools.';
+    scope=category+' · captured players only. '+rows.filter(r=>!r.team).length+' rows lack confirmed schools.';
+    if(block.rows.some(r=>r.teamInference))scope+=' Team filters include confirmed schools only. Schools marked as inferred are tentative.';
     if(year==='2027'&&['BLOCKING','KICK RETURN'].includes(category))scope+=' Possible transcription errors or duplicates.';
   }else if(schedule){
     const ratings=new Map(d.ratings.map(r=>[r.t,r]));
@@ -191,6 +192,11 @@ function select(d,p,stats,combined,combine){
   }));
   if(!combine&&!eligible.length && restricted.length)throw new MissingSeasonData('No recorded values for that comparison in '+year+'.');
   const projected=matched.map(r=>Object.fromEntries(fields.map(k=>[k,r[k]??null])));
+  // Label tentative schools for display only after all school filters have run.
+  if(players)for(const row of projected){
+    const inference=block.rows[row.capturedRank-1].teamInference;
+    if(inference)row.team=inference.school+' (inferred)';
+  }
   const result={year,scope,teams,fields,sort,direction:p.direction,filters,available:restricted.length,eligible:eligible.length,rows:projected};
   // Raw components stay local even when the requested output is just one rate.
   if(combine)Object.defineProperty(result,'components',{value:restricted,configurable:true});

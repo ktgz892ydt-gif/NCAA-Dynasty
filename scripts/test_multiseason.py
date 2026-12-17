@@ -61,6 +61,9 @@ class MultiSeasonTests(unittest.TestCase):
         for category, block in baseline['playerLeaders'].items():
             for old, new in zip(block['rows'], generated['playerLeaders'][category]['rows']):
                 if old['team'] is None:
+                    if 'teamInference' in new:
+                        self.assertIsNone(new['team'])
+                        new.pop('teamInference')  # reviewed separately in test_leaders
                     new['team'] = None
         self.assertEqual({k:generated[k] for k in baseline},baseline)
 

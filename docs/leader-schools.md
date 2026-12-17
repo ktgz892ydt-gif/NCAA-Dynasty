@@ -1,19 +1,21 @@
 # Schools on the Leaders tab
 
-The Team column uses the school shown on the selected player's card. Rows without enough evidence display **Unverified**. Select a heading to sort, then select it again to reverse the order. Unknown values sort last in either direction. The rank column retains the original row number or the tied rank for tackles for loss.
+Unmarked schools in the Team column are confirmed. Select **Inferred** beside a likely school to see why it was suggested. Rows without enough evidence display **Unverified**. Select a heading to sort, then select it again to reverse the order. Unknown values sort last in either direction. The rank column retains the original row number or the tied rank for tackles for loss.
 
 ## Coverage
 
 These counts cover recorded rows. Players can appear in several categories. Tackles for loss reuses Defense and is counted only once.
 
-| Season | Rows with a school | Added in the card review | Still unverified |
-| --- | ---: | ---: | ---: |
-| 2026 | 1,424 of 2,016 | 1,405 | 592 |
-| 2027 | 2,111 of 2,153 | 1,711 | 42 |
+| Season | Confirmed | Inferred | Unverified | Total |
+| --- | ---: | ---: | ---: | ---: |
+| 2026 | 1,424 | 66 | 526 | 2,016 |
+| 2027 | 2,111 | 0 | 42 | 2,153 |
+
+The confirmed totals include 1,405 schools added in the 2026 card review and 1,711 in 2027.
 
 Every captured passing, rushing, receiving, kicking and punting row has a school in both seasons. Gaps are confined to these categories.
 
-| Season | Category | Rows with a school | Limit |
+| Season | Category | Confirmed | Limit |
 | --- | --- | ---: | --- |
 | 2026 | Defense | 52 of 400 | The selection often advanced before the logo loaded. The name, logo and background can change in different frames. |
 | 2026 | Kick return | 81 of 313 | Each still shows just one selected player's card. |
@@ -21,11 +23,22 @@ Every captured passing, rushing, receiving, kicking and punting row has a school
 | 2027 | Blocking | 338 of 369 | Some transcribed rows could not be matched reliably to distinct cards. |
 | 2027 | Kick return | 254 of 265 | Some names and stats appear merged or duplicated. |
 
+## Inferred schools in 2026 Defense
+
+The [inference log](../data/seasons/2026/inputs/leader-inferences.csv) identifies the player row and the zero-based name frame in each of two recordings. During the fast scroll in these recordings, the card background usually changed two frames after the lettering. The review compared the surname color at the listed frame with the background two frames later, using cards with verified schools as references.
+
+- **Colors** covers 44 rows. Both passes pointed to the same distinctive school colors. At least five of the six closest reference cards in each pass shared that school. Similar colors and the delay between name and background changes can still cause mistakes.
+- **Roster** covers 22 rows. The colors were consistent with a matching 2027 card, even when other schools shared those colors. The review used details such as name, hometown, position and jersey number. The last two columns point to the later card. A transfer could invalidate the match.
+
+For example, J.Hayden appears in frames 159 and 276 of the two 2026 passes. The 2027 Purdue card in frame 4662 also shows JoJo Hayden, number 0 from Joliet, Illinois. Purdue remains inferred for 2026. D.Moon has independent same-season evidence for Western Michigan and remains confirmed.
+
+The build stores the suggested school and basis in `teamInference` and leaves `team` empty. Ask Dynasty includes the label in player results and restricts school-specific queries to confirmed schools. To confirm a suggestion, move it from the inference log to the verified school CSV with its new evidence. The build rejects overlapping entries.
+
 ## Evidence and rebuilding
 
 The [2026 review](../data/seasons/2026/inputs/leader-schools.csv) and [2027 review](../data/seasons/2027/inputs/leader-schools.csv) contain additions to the original team labels. The source names refer to the local recordings and photos under `2026/Individual Stats`, `2026/Game Video` and `2027`. The video frame is the zero-based index in decoded order. A still has an empty frame field.
 
-The review combined text recognition, school logo matching and visual checks of cards, nearby frames and repeated passes. Position, stat lines and recording order helped disambiguate abbreviated or misread names. A 2026 returner could also be matched to another category in that season when the abbreviated name, position, games played and nonzero snap count matched and identified one school. In that case the source points to the supporting card. No school carries over from another season.
+The review combined text recognition, school logo matching and visual checks of cards, nearby frames and repeated passes. Position, stat lines and recording order helped disambiguate abbreviated or misread names. A 2026 returner could also be matched to another category in that season when the abbreviated name, position, games played and nonzero snap count matched and identified one school. In that case the source points to the supporting card. A later season alone cannot establish a school.
 
 For future seasons, add an optional `data/seasons/<year>/inputs/leader-schools.csv` with the same header. Use the one-based row in the original category before interactive sorting. The season build checks the name, position, recorded sort statistic and value, validates the school against that season's teams and rejects attempts to overwrite an existing label. Rebuild the season after editing the CSV. For new recordings, pause on each selected player until the school logo and name settle.
 

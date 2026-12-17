@@ -40901,6 +40901,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Iowa State",
+            "basis": "colors"
           }
         },
         {
@@ -41088,6 +41092,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Purdue",
+            "basis": "roster"
           }
         },
         {
@@ -41224,6 +41232,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Syracuse",
+            "basis": "roster"
           }
         },
         {
@@ -41275,6 +41287,10 @@
             "INT YDS": 26,
             "INT AVG": 13.0,
             "INT LG": 14
+          },
+          "teamInference": {
+            "school": "Ohio State",
+            "basis": "roster"
           }
         },
         {
@@ -41292,6 +41308,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Charlotte",
+            "basis": "roster"
           }
         },
         {
@@ -41394,6 +41414,10 @@
             "INT YDS": 14,
             "INT AVG": 14.0,
             "INT LG": 14
+          },
+          "teamInference": {
+            "school": "Texas A&M",
+            "basis": "colors"
           }
         },
         {
@@ -41445,6 +41469,10 @@
             "INT YDS": 24,
             "INT AVG": 12.0,
             "INT LG": 14
+          },
+          "teamInference": {
+            "school": "Minnesota",
+            "basis": "colors"
           }
         },
         {
@@ -41598,6 +41626,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Pittsburgh",
+            "basis": "roster"
           }
         },
         {
@@ -41819,6 +41851,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Boise State",
+            "basis": "colors"
           }
         },
         {
@@ -42006,6 +42042,10 @@
             "INT YDS": 51,
             "INT AVG": 12.8,
             "INT LG": 15
+          },
+          "teamInference": {
+            "school": "Appalachian State",
+            "basis": "roster"
           }
         },
         {
@@ -42057,6 +42097,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Ole Miss",
+            "basis": "roster"
           }
         },
         {
@@ -42210,6 +42254,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Air Force",
+            "basis": "colors"
           }
         },
         {
@@ -42312,6 +42360,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Appalachian State",
+            "basis": "colors"
           }
         },
         {
@@ -42346,6 +42398,10 @@
             "INT YDS": 19,
             "INT AVG": 9.5,
             "INT LG": 13
+          },
+          "teamInference": {
+            "school": "Texas A&M",
+            "basis": "colors"
           }
         },
         {
@@ -42363,6 +42419,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Tennessee",
+            "basis": "roster"
           }
         },
         {
@@ -42431,6 +42491,10 @@
             "INT YDS": 18,
             "INT AVG": 9.0,
             "INT LG": 11
+          },
+          "teamInference": {
+            "school": "North Dakota State",
+            "basis": "colors"
           }
         },
         {
@@ -42448,6 +42512,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Tulane",
+            "basis": "colors"
           }
         },
         {
@@ -42465,6 +42533,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "James Madison",
+            "basis": "colors"
           }
         },
         {
@@ -42618,6 +42690,10 @@
             "INT YDS": 17,
             "INT AVG": 17.0,
             "INT LG": 17
+          },
+          "teamInference": {
+            "school": "North Carolina",
+            "basis": "colors"
           }
         },
         {
@@ -42737,6 +42813,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Cincinnati",
+            "basis": "colors"
           }
         },
         {
@@ -42907,6 +42987,10 @@
             "INT YDS": 45,
             "INT AVG": 15.0,
             "INT LG": 20
+          },
+          "teamInference": {
+            "school": "TCU",
+            "basis": "colors"
           }
         },
         {
@@ -42941,6 +43025,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "TCU",
+            "basis": "colors"
           }
         },
         {
@@ -42975,6 +43063,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Washington State",
+            "basis": "colors"
           }
         },
         {
@@ -43366,6 +43458,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Old Dominion",
+            "basis": "roster"
           }
         },
         {
@@ -43383,6 +43479,10 @@
             "INT YDS": 43,
             "INT AVG": 14.3,
             "INT LG": 21
+          },
+          "teamInference": {
+            "school": "Washington",
+            "basis": "colors"
           }
         },
         {
@@ -43434,6 +43534,10 @@
             "INT YDS": 36,
             "INT AVG": 18.0,
             "INT LG": 19
+          },
+          "teamInference": {
+            "school": "Rice",
+            "basis": "colors"
           }
         },
         {
@@ -43451,6 +43555,10 @@
             "INT YDS": 10,
             "INT AVG": 10.0,
             "INT LG": 10
+          },
+          "teamInference": {
+            "school": "TCU",
+            "basis": "roster"
           }
         },
         {
@@ -43485,6 +43593,10 @@
             "INT YDS": 18,
             "INT AVG": 18.0,
             "INT LG": 18
+          },
+          "teamInference": {
+            "school": "Tulane",
+            "basis": "colors"
           }
         },
         {
@@ -43604,6 +43716,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "UTEP",
+            "basis": "colors"
           }
         },
         {
@@ -44182,6 +44298,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "West Virginia",
+            "basis": "colors"
           }
         },
         {
@@ -44233,6 +44353,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Georgia Tech",
+            "basis": "colors"
           }
         },
         {
@@ -44403,6 +44527,10 @@
             "INT YDS": 13,
             "INT AVG": 13.0,
             "INT LG": 13
+          },
+          "teamInference": {
+            "school": "Wyoming",
+            "basis": "colors"
           }
         },
         {
@@ -44488,6 +44616,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "James Madison",
+            "basis": "colors"
           }
         },
         {
@@ -44556,6 +44688,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "New Mexico State",
+            "basis": "colors"
           }
         },
         {
@@ -44573,6 +44709,10 @@
             "INT YDS": 28,
             "INT AVG": 14.0,
             "INT LG": 15
+          },
+          "teamInference": {
+            "school": "Colorado State",
+            "basis": "colors"
           }
         },
         {
@@ -44743,6 +44883,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Tennessee",
+            "basis": "roster"
           }
         },
         {
@@ -44913,6 +45057,10 @@
             "INT YDS": 35,
             "INT AVG": 11.7,
             "INT LG": 15
+          },
+          "teamInference": {
+            "school": "UAB",
+            "basis": "colors"
           }
         },
         {
@@ -44981,6 +45129,10 @@
             "INT YDS": 11,
             "INT AVG": 11.0,
             "INT LG": 11
+          },
+          "teamInference": {
+            "school": "LSU",
+            "basis": "roster"
           }
         },
         {
@@ -45015,6 +45167,10 @@
             "INT YDS": 37,
             "INT AVG": 18.5,
             "INT LG": 20
+          },
+          "teamInference": {
+            "school": "Washington",
+            "basis": "colors"
           }
         },
         {
@@ -45151,6 +45307,10 @@
             "INT YDS": 29,
             "INT AVG": 29.0,
             "INT LG": 29
+          },
+          "teamInference": {
+            "school": "North Carolina",
+            "basis": "colors"
           }
         },
         {
@@ -45236,6 +45396,10 @@
             "INT YDS": 13,
             "INT AVG": 13.0,
             "INT LG": 13
+          },
+          "teamInference": {
+            "school": "Navy",
+            "basis": "roster"
           }
         },
         {
@@ -45457,6 +45621,10 @@
             "INT YDS": 37,
             "INT AVG": 18.5,
             "INT LG": 21
+          },
+          "teamInference": {
+            "school": "Mississippi State",
+            "basis": "roster"
           }
         },
         {
@@ -45491,6 +45659,10 @@
             "INT YDS": 14,
             "INT AVG": 14.0,
             "INT LG": 14
+          },
+          "teamInference": {
+            "school": "UCLA",
+            "basis": "colors"
           }
         },
         {
@@ -45610,6 +45782,10 @@
             "INT YDS": 17,
             "INT AVG": 17.0,
             "INT LG": 17
+          },
+          "teamInference": {
+            "school": "Texas",
+            "basis": "colors"
           }
         },
         {
@@ -45712,6 +45888,10 @@
             "INT YDS": 9,
             "INT AVG": 9.0,
             "INT LG": 9
+          },
+          "teamInference": {
+            "school": "Tulsa",
+            "basis": "colors"
           }
         },
         {
@@ -45729,6 +45909,10 @@
             "INT YDS": 17,
             "INT AVG": 17.0,
             "INT LG": 17
+          },
+          "teamInference": {
+            "school": "California",
+            "basis": "roster"
           }
         },
         {
@@ -45814,6 +45998,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Washington State",
+            "basis": "roster"
           }
         },
         {
@@ -45848,6 +46036,10 @@
             "INT YDS": 31,
             "INT AVG": 15.5,
             "INT LG": 16
+          },
+          "teamInference": {
+            "school": "Florida International",
+            "basis": "colors"
           }
         },
         {
@@ -46035,6 +46227,10 @@
             "INT YDS": 47,
             "INT AVG": 15.7,
             "INT LG": 20
+          },
+          "teamInference": {
+            "school": "USF",
+            "basis": "colors"
           }
         },
         {
@@ -46069,6 +46265,10 @@
             "INT YDS": 32,
             "INT AVG": 16.0,
             "INT LG": 16
+          },
+          "teamInference": {
+            "school": "Boise State",
+            "basis": "colors"
           }
         },
         {
@@ -46086,6 +46286,10 @@
             "INT YDS": 13,
             "INT AVG": 13.0,
             "INT LG": 13
+          },
+          "teamInference": {
+            "school": "North Dakota State",
+            "basis": "colors"
           }
         },
         {
@@ -46137,6 +46341,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "UCLA",
+            "basis": "colors"
           }
         },
         {
@@ -46154,6 +46362,10 @@
             "INT YDS": 13,
             "INT AVG": 13.0,
             "INT LG": 13
+          },
+          "teamInference": {
+            "school": "Colorado State",
+            "basis": "roster"
           }
         },
         {
@@ -46375,6 +46587,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Washington",
+            "basis": "colors"
           }
         },
         {
@@ -46443,6 +46659,10 @@
             "INT YDS": 46,
             "INT AVG": 23.0,
             "INT LG": 33
+          },
+          "teamInference": {
+            "school": "Jacksonville State",
+            "basis": "roster"
           }
         },
         {
@@ -46562,6 +46782,10 @@
             "INT YDS": 26,
             "INT AVG": 13.0,
             "INT LG": 14
+          },
+          "teamInference": {
+            "school": "Cincinnati",
+            "basis": "colors"
           }
         },
         {
@@ -46596,6 +46820,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Missouri",
+            "basis": "roster"
           }
         },
         {
@@ -46613,6 +46841,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "USF",
+            "basis": "colors"
           }
         },
         {
@@ -46681,6 +46913,10 @@
             "INT YDS": 7,
             "INT AVG": 7.0,
             "INT LG": 7
+          },
+          "teamInference": {
+            "school": "Vanderbilt",
+            "basis": "colors"
           }
         },
         {
@@ -46698,6 +46934,10 @@
             "INT YDS": 16,
             "INT AVG": 16.0,
             "INT LG": 16
+          },
+          "teamInference": {
+            "school": "Georgia",
+            "basis": "roster"
           }
         },
         {
@@ -46834,6 +47074,10 @@
             "INT YDS": 10,
             "INT AVG": 10.0,
             "INT LG": 10
+          },
+          "teamInference": {
+            "school": "Hawai'i",
+            "basis": "colors"
           }
         },
         {
@@ -46851,6 +47095,10 @@
             "INT YDS": 70,
             "INT AVG": 23.3,
             "INT LG": 33
+          },
+          "teamInference": {
+            "school": "Clemson",
+            "basis": "roster"
           }
         },
         {
@@ -46919,6 +47167,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "UCLA",
+            "basis": "colors"
           }
         },
         {
@@ -47123,6 +47375,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Texas",
+            "basis": "colors"
           }
         },
         {
@@ -47174,6 +47430,10 @@
             "INT YDS": 9,
             "INT AVG": 9.0,
             "INT LG": 9
+          },
+          "teamInference": {
+            "school": "Troy",
+            "basis": "roster"
           }
         },
         {
@@ -47293,6 +47553,10 @@
             "INT YDS": 0,
             "INT AVG": 0.0,
             "INT LG": 0
+          },
+          "teamInference": {
+            "school": "Tulane",
+            "basis": "colors"
           }
         },
         {
@@ -58789,7 +59053,7 @@
       "nationalComplete": false,
       "sortedBy": "TAK",
       "scope": "SEASON STATS — DEFENSE, scope NATIONAL, sorted by TAK descending",
-      "teams": "Only verified schools are attributed."
+      "teams": "Inferred schools are labeled separately from confirmed schools."
     },
     "KICKING": {
       "recordedRows": 138,
@@ -58909,6 +59173,7 @@
     "config/teams.json": "3a993c40fd5b697f56fa171f8622534121138bdf3a58ff9f62af4e5f5247d8d2",
     "data/seasons/2026/inputs/corrections.json": "ccade671408fc01719524587307834c0aa35420ef71aa164b74b7ee9de26bf6d",
     "data/seasons/2026/inputs/leader-catalog.json": "3eb5cceda67648a23d45adac240fd7a48fdaf9ef16af5b9a15edbcf18b7fb214",
+    "data/seasons/2026/inputs/leader-inferences.csv": "aedd66524d02faba2d6fff005b7cdf29651b33404aa32144559ee3919d8fb93e",
     "data/seasons/2026/inputs/leader-schools.csv": "f3eaeea3ca502af1bd94760e76955e266c6b2d4b07cdbde69b11acb78fd21415",
     "data/seasons/2026/inputs/legacy-import.json": "7ba59f718cd7d2056e16943330cf4060ddf51af4bb9f1127056c859002f0af76",
     "data/seasons/2026/inputs/player-identities.json": "19aed599e7b3d1116d51e69a1fe0e0ff186f241c0950cf2cebf8804fb6364dd3",

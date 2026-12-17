@@ -624,6 +624,21 @@ if(initial.view==='leaders'&&DATA.playerLeaders?.[leadCat]?.columns.includes(par
 $('#lead-clear').onclick=()=>{
   chosenPlayers.clear();route('leaders').delete('players');renderLeaders();onView('leaders',route('leaders'));
 };
+function leaderSchool(row){
+  if(row.team)return el('td',{class:'lft'},row.team);
+  if(!row.teamInference)return el('td',{class:'lft unverified'},'Unverified');
+  const {school,basis}=row.teamInference;
+  const badge=el('button',{type:'button',class:'inference','aria-haspopup':'dialog',
+    'aria-label':`Why is ${school} inferred for ${row.name}?`},'Inferred');
+  badge.onclick=()=>showExplanation(`${row.name} · ${school} (inferred)`,
+    basis==='roster'
+      ? 'The card colors in two recordings fit this school. A matching player card from the following season also shows this school.'
+      : 'The name and background colors in two recordings closely match confirmed cards from this school.',
+    basis==='roster'
+      ? 'Players can transfer, so the later card cannot confirm the earlier school.'
+      : 'Schools can share colors, and the background can lag behind the player name as the list scrolls.');
+  return el('td',{class:'lft'},[school,' ',badge]);
+}
 function renderLeaders(){
   const L={...(DATA.playerLeaders||{})};
   const tflCategory='TACKLES FOR LOSS';
@@ -657,13 +672,17 @@ function renderLeaders(){
   const isTfl=leadCat===tflCategory;
   const scope=DATA.leaderCoverage?.[isTfl?'DEFENSE':leadCat]?.scope||'';
   const verified=d.rows.filter(r=>r.team).length;
+  const inferred=d.rows.filter(r=>r.teamInference).length;
+  const schoolNote=inferred
+    ? `Schools: ${verified} confirmed, ${inferred} inferred, ${depth-verified-inferred} unverified. Unmarked schools are confirmed. Select Inferred for details.`
+    : `Teams verified for ${verified} of ${depth} rows.`;
   const coverage=isTfl
     ? 'Captured rank uses TFL, with ties sharing a rank. The recording was ordered by total tackles, so players outside this list may have more TFL.'
     : leadCat==='DEFENSE'
     ? 'TFL means tackles for loss. The recorded list covers only part of the national field.'
     : (whole?'The recording reaches the end of the list. ':'The recording covers part of the list. ')+
       (DATA.leaderCoverage?.[leadCat]?.nationalComplete?'National coverage is verified.':'National coverage is incomplete or unverified.');
-  note.textContent=[scope,coverage,`Teams verified for ${verified} of ${depth} rows.`,
+  note.textContent=[scope,coverage,schoolNote,
     'Select a column to sort. Select it again to reverse the order.'].filter(Boolean).join(' ');
   const derivedCols=new Set(d.derived||[]);
   if(derivedCols.size)note.textContent+=` ${d.derived.join(' and ')} are calculated from the recorded stats.`;
@@ -701,7 +720,7 @@ function renderLeaders(){
   const rows=d.rows.map((r,i)=>{
     if(!isTfl||!i||r.values.TFL!==d.rows[i-1].values.TFL)rank=i+1;
     const value=order.key===rankLabel?rank:order.key==='Player'?r.name:
-      order.key==='Team'?r.team:order.key==='Pos'?(r.pos==='?'?null:r.pos):r.values[order.key];
+      order.key==='Team'?(r.team||r.teamInference?.school):order.key==='Pos'?(r.pos==='?'?null:r.pos):r.values[order.key];
     return {r,rank,value};
   }).filter(({rank})=>!chosenPlayers.size||chosenPlayers.has(String(rank)));
   rows.sort(({value:a},{value:b})=>{
@@ -716,7 +735,7 @@ function renderLeaders(){
       el('td',{class:'lft',style:who?`color:${textCol(who)}`:null},[
         who?el('span',{class:'dot',style:`background:${col(who)}`}):null,
         r.name, r.estimate?el('span',{class:'rk',title:r.note},'estimated split'):null]),
-      el('td',{class:r.team?'lft':'lft unverified'},r.team||'Unverified'),
+      leaderSchool(r),
       el('td',{class:'lft'},r.pos==='?'?'—':r.pos||'—'),
       ...d.columns.map(c=>el('td',{},num(r.values[c],c)))]));
   }

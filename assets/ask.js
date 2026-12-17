@@ -1,4 +1,4 @@
-import {query} from './ask-data.js?v=20261216-2';
+import {query} from './ask-data.js?v=20261217-2';
 import {present,attachMaps} from './ask-results.js?v=20261217-1';
 
 const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';

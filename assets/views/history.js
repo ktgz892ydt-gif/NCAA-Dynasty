@@ -61,7 +61,7 @@ export function renderHistory(host,seasons){
   records.replaceChildren();const k=measure.value;
   const rows=seasons.flatMap(d=>(d.playerLeaders?.[category.value]?.rows||[]).map(r=>({season:d.season,player:r,value:r.values[k]}))).filter(r=>typeof r.value==='number');
   rows.sort((a,b)=>b.value-a.value||a.season.localeCompare(b.season)||a.player.name.localeCompare(b.player.name));
-  const shown=rows.slice(0,10);table(records,['Season','Player','School','Position',k||'Value'],shown.map(r=>[r.season,r.player.name,r.player.team||'Unknown',r.player.pos,format(r.value)]),'Top ten captured player-season entries by value (higher first)');
+  const shown=rows.slice(0,10);table(records,['Season','Player','School','Position',k||'Value'],shown.map(r=>[r.season,r.player.name,r.player.team||(r.player.teamInference?r.player.teamInference.school+' (inferred)':'Unverified'),r.player.pos,format(r.value)]),'Top ten captured player-season entries by value (higher first)');
  }
  function changeCategory(){
   const definitions=seasons.map(d=>d.playerLeaders?.[category.value]).filter(Boolean);

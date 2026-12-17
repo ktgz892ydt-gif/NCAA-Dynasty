@@ -6,7 +6,7 @@ from pathlib import Path
 import json
 import unittest
 from season_io import ROOT
-from update_leaders import check_identities, load_sources, apply, apply_schools, derive
+from update_leaders import check_identities, load_sources, apply, apply_schools, apply_inferences, derive
 
 
 class LeaderTests(unittest.TestCase):
@@ -45,6 +45,38 @@ class LeaderTests(unittest.TestCase):
     def test_depth_matches_the_rendered_rows(self):
         for category, block in self.leaders.items():
             self.assertEqual(self.data['leaderDepth'][category], len(block['rows']), category)
+
+    def test_inferences_do_not_replace_confirmed_schools(self):
+        rows = self.leaders['DEFENSE']['rows']
+        self.assertEqual(rows[29]['teamInference'], {'school': 'Purdue', 'basis': 'roster'})
+        self.assertEqual(rows[18]['teamInference'], {'school': 'Iowa State', 'basis': 'colors'})
+        self.assertEqual(rows[313]['team'], 'Western Michigan')
+        self.assertTrue(all(r['team'] is None for r in rows if 'teamInference' in r))
+        self.assertNotIn('teamInference', rows[284])
+
+    def test_inference_evidence_guards(self):
+        path = ROOT / 'data/seasons/2026/inputs/leader-inferences.csv'
+        with path.open() as stream:
+            card = next(c for c in csv.DictReader(stream) if c['name'] == 'J.Hayden')
+        row = self.leaders['DEFENSE']['rows'][int(card['row']) - 1]
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / 'cards.csv'
+            def load(**changes):
+                with file.open('w', newline='') as stream:
+                    writer = csv.DictWriter(stream, fieldnames=card.keys())
+                    writer.writeheader()
+                    writer.writerow({**card, **changes})
+                apply_inferences(self.data, file)
+            with self.assertRaises(ValueError):
+                load()  # duplicate
+            del row['teamInference']
+            for change in [{'row': '31'}, {'school': 'Unknown'}, {'referenceFrame': ''},
+                           {'secondSource': card['source']}, {'basis': 'guess'}]:
+                with self.assertRaises(ValueError):
+                    load(**change)
+            row['team'] = 'Purdue'
+            with self.assertRaises(ValueError):
+                load()
 
     def test_known_endpoints(self):
         self.assertEqual(self.leaders['DEFENSE']['rows'][-1]['name'], 'M.Malaki-Donaldson')

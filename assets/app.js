@@ -1,5 +1,5 @@
-import {mountSeason} from './views/season.js?v=20261217-1';
-import {renderHistory} from './views/history.js';
+import {mountSeason} from './views/season.js?v=20261217-2';
+import {renderHistory} from './views/history.js?v=20261217-2';
 const $=s=>document.querySelector(s);
 const panel=$('#season-panel'), tabs=$('#season-tabs'), status=$('#load-status'), historyPanel=$('#history-panel');
 let manifest, seasons=[], current=null, activeId=null, generation=0, historyMode=false;
@@ -120,7 +120,7 @@ async function start(){
     }
     mark();await fromUrl('replace');
     // Keep the dashboard independent of the optional chat.
-    import('./ask.js?v=20261217-1').then(({mountAsk})=>mountAsk({
+    import('./ask.js?v=20261217-2').then(({mountAsk})=>mountAsk({
       seasons,dataset,
       mapAlignment:()=>current?.state().mapState?.align??true,
       navigate:params=>selectSeason(params.get('season'),params.get('view'),'push',params)

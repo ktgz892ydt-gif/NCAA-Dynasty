@@ -358,6 +358,9 @@ body.dialog-open{overflow:hidden}
 #leadtbl th:nth-child(2){z-index:4}
 #leadtbl .me td:nth-child(2){background:var(--plane);font-weight:600}
 #leadtbl .unverified{color:var(--ink2);font-style:italic}
+#leadtbl .inference{font-size:12px;font-weight:600;min-height:24px;padding:1px 6px;border:0;border-radius:5px;
+  color:#714300;background:#fff0cc;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+:root[data-theme="dark"] #leadtbl .inference{color:#ffda8b;background:#423319}
 #leadtbl .rk{display:block;margin-left:0}
 @media(max-width:550px){
   #leadtbl td:nth-child(2){white-space:normal;overflow-wrap:anywhere;min-width:100px;max-width:116px}

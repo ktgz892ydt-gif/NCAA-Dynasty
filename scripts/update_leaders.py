@@ -110,6 +110,43 @@ def apply(data, sources):
     return data
 
 
+def evidence_row(data, item):
+    category, number = item['category'], int(item['row'])
+    block = data['playerLeaders'][category]
+    if not 1 <= number <= len(block['rows']):
+        raise ValueError(f'{category} row {number} is outside the captured list')
+    row = block['rows'][number - 1]
+    stat = block['sortedBy']
+    # An abbreviated name can appear more than once, even within a category.
+    if (row['name'], row['pos'], stat, str(row['values'][stat])) != (
+            item['name'], item['pos'], item['stat'], item['value']):
+        raise ValueError(f'Recheck school evidence for {category} row {number}')
+    return row
+
+
+def apply_inferences(data, path):
+    """Keep tentative matches separate from the team used in school statistics."""
+    if not path.exists():
+        return
+    schools = {r['t'] for r in data['ratings'] if not r.get('syn')}
+    with path.open(encoding='utf-8', newline='') as stream:
+        for item in csv.DictReader(stream):
+            row = evidence_row(data, item)
+            school, basis = item['school'], item['basis']
+            label = f"{item['category']} row {item['row']}"
+            if row['team'] or 'teamInference' in row or school not in schools:
+                raise ValueError(f'Conflicting or invalid inference for {label}')
+            if (not item['source'] or not item['secondSource'] or item['source'] == item['secondSource']
+                    or not item['frame'].isdigit() or not item['secondFrame'].isdigit()):
+                raise ValueError(f'Two recordings required for {label}')
+            if basis == 'roster':
+                if not item['referenceSource'] or not item['referenceFrame'].isdigit():
+                    raise ValueError(f'Missing supporting card for {label}')
+            elif basis != 'colors' or item['referenceSource'] or item['referenceFrame']:
+                raise ValueError(f'Invalid inference basis for {label}')
+            row['teamInference'] = {'school': school, 'basis': basis}
+
+
 def apply_schools(data, path, corrections=()):
     """Attach reviewed schools and repair transcription errors on those same cards."""
     if not path.exists():
@@ -121,15 +158,7 @@ def apply_schools(data, path, corrections=()):
     with path.open(encoding='utf-8', newline='') as stream:
         for item in csv.DictReader(stream):
             category, number = item['category'], int(item['row'])
-            block = data['playerLeaders'][category]
-            if not 1 <= number <= len(block['rows']):
-                raise ValueError(f'{category} row {number} is outside the captured list')
-            row = block['rows'][number - 1]
-            stat = block['sortedBy']
-            # An abbreviated name can appear more than once, even within a category.
-            if (row['name'], row['pos'], stat, str(row['values'][stat])) != (
-                    item['name'], item['pos'], item['stat'], item['value']):
-                raise ValueError(f'Recheck school evidence for {category} row {number}')
+            row = evidence_row(data, item)
             if row['team'] or item['team'] not in schools or not item['source']:
                 raise ValueError(f'Conflicting or invalid school for {category} row {number}')
             if item['source'].endswith('.MOV') and not item['frame'].isdigit():

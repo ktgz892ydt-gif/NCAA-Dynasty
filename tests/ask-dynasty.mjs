@@ -14,6 +14,10 @@ const select=(changes,ds=[last])=>query({...base,...changes},ds)[0];
 assert.equal(select({filters:[{field:'sos',op:'>',value:'@Western Michigan'},{field:'w',op:'<',value:'@WMU'}]}).matched,70);
 assert.equal(select({kind:'players',category:'PASSING',sort:'YARDS',fields:['TD','INT'],filters:[
   {field:'YARDS',op:'>=',value:'3000'},{field:'INT',op:'<',value:'10'}]}).matched,18); // D.Mahan has no recorded interception total.
+const defender={kind:'players',category:'DEFENSE',player:'J.Hayden',fields:['TAK'],sort:'TAK'};
+assert.equal(select(defender,[seasons[0]]).rows[0].team,'Purdue (inferred)');
+assert.equal(select({...defender,teams:['Purdue']},[seasons[0]]).matched,0);
+assert.equal(select({...defender,player:'D.Moon',teams:['WMU']},[seasons[0]]).rows[0].team,'Western Michigan');
 assert.equal(select({sort:'ydsPg',fields:['ydsPg']}).rows[0].ydsPg,526.5);
 assert.equal(select({sort:'ydsPg',fields:['ydsPg']},[seasons[0]]).eligible,3);
 assert.equal(select({teams:['CMU'],fields:['srsRank']},[seasons[0]]).rows[0].srsRank,62);

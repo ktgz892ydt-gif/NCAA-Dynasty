@@ -9,7 +9,7 @@ from update_sor import update_sor
 from update_wapb import update_wapb
 from update_efficiency import update_efficiency
 from update_foot import update_foot, FOOT_KEYS
-from update_leaders import apply as update_leaders, apply_schools
+from update_leaders import apply as update_leaders, apply_schools, apply_inferences
 from reconcile_2026 import reconcile
 
 
@@ -148,13 +148,15 @@ def build(season, root=ROOT):
         d['playerLeaders'].setdefault(s['category'],{'columns':s['columns'],'sortedBy':s['sortedBy'],'rows':[]})
     update_leaders(d,sources)
     apply_schools(d,inp/'leader-schools.csv',corrections.get('leaderCards', ()))
+    apply_inferences(d,inp/'leader-inferences.csv')
     source_by_category={s['category']:s for s in sources}
     d['leaderCoverage']={k:{'recordedRows':len(v['rows']),
         'captureComplete':d['leaderComplete'].get(k,False),
         'nationalComplete':source_by_category.get(k,{}).get('coverage',{}).get('nationalComplete',False),
         'sortedBy':source_by_category.get(k,{}).get('sortedBy',v.get('sortedBy')),
         'scope':source_by_category.get(k,{}).get('screen','Recorded player list'),
-        'teams':'Only verified schools are attributed.'} for k,v in d['playerLeaders'].items()}
+        'teams':('Inferred schools are labeled separately from confirmed schools.'
+                 if any('teamInference' in r for r in v['rows']) else 'Only verified schools are attributed.')} for k,v in d['playerLeaders'].items()}
     if not legacy and (inp/'av-notes.json').exists():d['avNotes']=read(inp/'av-notes.json')
     if legacy:reconcile(d,read(inp/'verified-corrections.json'))
     else:
