@@ -1,7 +1,10 @@
 // Ask Dynasty — paste this entire module into the ask-dynasty Worker.
 // Keep OPENAI_API_KEY in Worker secrets. Bind LIMITS to D1 before enabling public chat.
 const ORIGIN = 'https://ktgz892ydt-gif.github.io';
-const model = 'gpt-6-luna';
+const model = 'gpt-6.2-sol';
+const reasoningEffort = 'medium';
+// Reasoning and visible output share this per-call budget.
+const maxOutputTokens = 4096;
 const string = {type:'string'};
 const list = items => ({type:'array',items});
 const choice = (...values) => ({type:'string',enum:values});
@@ -56,13 +59,13 @@ For analysis, give a clear assessment using specific comparisons from the facts.
 async function ask(env, data, planning) {
   const flexible=data.queryVersion===2;
   const body = {
-    model, store:false, reasoning:{effort:'none'}, max_output_tokens:planning?(flexible?1750:600):780,
+    model, store:false, reasoning:{effort:reasoningEffort}, max_output_tokens:maxOutputTokens,
     instructions:planning?(flexible?flexiblePlanner:planner):(flexible?flexibleWriter:writer), input:JSON.stringify(data)
   };
   if(planning) body.text={format:{type:'json_schema',name:'dynasty_query',strict:true,schema:flexible?batch:plan}};
   const response=await fetch('https://api.openai.com/v1/responses',{
     method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
-    body:JSON.stringify(body),signal:AbortSignal.timeout(25000)
+    body:JSON.stringify(body),signal:AbortSignal.timeout(30000)
   });
   if(!response.ok){
     if(response.status===429) return {error:'OpenAI reached a usage or billing limit. Check the API balance or try again later.'};
@@ -99,7 +102,7 @@ export default {
     const reply=(value,status=200)=>Response.json(value,{status,headers});
     const ready=!!env.OPENAI_API_KEY?.trim();
     if(request.method==='GET' && path==='/'){
-      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261216-2',configured:ready,sharedLimits:!!env.LIMITS});
+      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-1',model,reasoningEffort,configured:ready,sharedLimits:!!env.LIMITS});
     }
     if(request.headers.get('Origin')!==ORIGIN) return reply({error:'Use Dynasty HQ.'},403);
     headers['Access-Control-Allow-Origin']=ORIGIN;

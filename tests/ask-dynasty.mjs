@@ -123,13 +123,13 @@ globalThis.fetch=async(url,init)=>{
   assert.ok(!init.body.includes(env.OPENAI_API_KEY));
   const data=JSON.parse(init.body);calls.push(data);
   const text=data.text?JSON.stringify(base):'Answer';
-  return Response.json({status:'completed',output:[{content:[{type:'output_text',text}]}]});
+  return Response.json({status:'completed',output:[{type:'reasoning',summary:[]},{type:'message',content:[{type:'output_text',text}]}]});
 };
 assert.equal((await request({method:'OPTIONS'})).status,204);
 assert.equal((await request({env:{}})).status,503);
 assert.equal((await request({env:{LIMITS:env.LIMITS}})).status,503);
 assert.equal((await request({env:{OPENAI_API_KEY:'fake-key'}})).status,503);
-assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261216-2',configured:true,sharedLimits:true});
+assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-1',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
 assert.equal((await request({origin:'https://someone.example'})).status,403);
 assert.equal((await request({payload:{question:'x'.repeat(501),selected:'2027'}})).status,400);
 assert.equal(calls.length,0);
@@ -146,10 +146,18 @@ assert.ok(schema.items.required.includes('xField'));
 assert.ok(schema.items.required.includes('yField'));
 assert.ok(schema.items.required.includes('yearPhrase'));
 assert.ok(schema.items.required.includes('filterStage'));
+const answer=await request({path:'answer',payload:{question:'Compare WMU and CMU',facts:[select({})],queryVersion:2}});
+assert.equal((await answer.json()).answer,'Answer');
+for(const call of calls){
+  assert.equal(call.model,'gpt-6.2-sol');
+  assert.equal(call.reasoning.effort,'medium');
+  assert.equal(call.max_output_tokens,4096);
+  assert.equal(call.store,false);
+}
 db.exec('UPDATE dynasty_calls SET n=1800 WHERE length(period)=7');
 assert.equal((await request()).status,429);
 db.exec('UPDATE dynasty_calls SET n=90 WHERE length(period)=10');
 db.exec('UPDATE dynasty_calls SET n=0 WHERE length(period)=7');
 assert.equal((await request()).status,429);
-assert.equal(calls.length,3);
+assert.equal(calls.length,4);
 console.log('Public Worker routing, response handling and usage counters passed.');
