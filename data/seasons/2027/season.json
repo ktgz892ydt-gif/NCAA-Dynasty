@@ -18362,7 +18362,7 @@
         {
           "name": "B.Walton",
           "pos": "LT",
-          "team": null,
+          "team": "Utah",
           "values": {
             "GP": 12,
             "SACK": 9,
@@ -19090,9 +19090,9 @@
           }
         },
         {
-          "name": "C.Dowvis",
-          "pos": "?",
-          "team": null,
+          "name": "C.Dorris",
+          "pos": "LT",
+          "team": "Duke",
           "values": {
             "GP": 12,
             "SACK": 5,
@@ -19110,9 +19110,9 @@
           }
         },
         {
-          "name": "C.Rawilsam",
+          "name": "D.Rawls",
           "pos": "RT",
-          "team": null,
+          "team": "James Madison",
           "values": {
             "GP": 12,
             "SACK": 5,
@@ -19250,9 +19250,9 @@
           }
         },
         {
-          "name": "J.Peyryond",
+          "name": "J.Perry",
           "pos": "LG",
-          "team": null,
+          "team": "Georgia Southern",
           "values": {
             "GP": 12,
             "SACK": 5,
@@ -19480,9 +19480,9 @@
           }
         },
         {
-          "name": "A.Macpinny",
+          "name": "A.Hoopii",
           "pos": "RG",
-          "team": null,
+          "team": "SMU",
           "values": {
             "GP": 12,
             "SACK": 4,
@@ -19720,9 +19720,9 @@
           }
         },
         {
-          "name": "I.Johhson",
-          "pos": "?",
-          "team": null,
+          "name": "L.Johnson",
+          "pos": "LT",
+          "team": "Troy",
           "values": {
             "GP": 12,
             "SACK": 4,
@@ -19970,13 +19970,13 @@
           }
         },
         {
-          "name": "W.Varkihsy",
+          "name": "W.Larkins",
           "pos": "RG",
-          "team": null,
+          "team": "Oregon State",
           "values": {
             "GP": 12,
             "SACK": 4,
-            "SNAPS": null
+            "SNAPS": 860
           }
         },
         {
@@ -34137,9 +34137,9 @@
           }
         },
         {
-          "name": "G.Patterson",
-          "pos": "?",
-          "team": null,
+          "name": "G.Hixon",
+          "pos": "WR",
+          "team": "Kennesaw State",
           "values": {
             "GP": 12,
             "KR": 14,
@@ -34722,9 +34722,9 @@
           }
         },
         {
-          "name": "C.Hixwn",
+          "name": "C.Hix",
           "pos": "CB",
-          "team": null,
+          "team": "Duke",
           "values": {
             "GP": 12,
             "KR": 13,
@@ -36243,14 +36243,14 @@
           }
         },
         {
-          "name": "J.Balterson",
+          "name": "J.Patterson",
           "pos": "HB",
-          "team": null,
+          "team": "Kentucky",
           "values": {
             "GP": 12,
-            "KR": 71,
+            "KR": 7,
             "YARDS": 208,
-            "AVG": 2.9,
+            "AVG": 29.7,
             "TD": 0,
             "LONG": 37
           }
@@ -56405,11 +56405,11 @@
     "data/seasons/2027/inputs/captured-national-players.json": "89e92c2bfdf2d325ab271e313b55f91c09a904a33cd03037fc05bc65047aebc5",
     "data/seasons/2027/inputs/captured-postseason-players.json": "67d38bc909853d6971e1a4fb60d5683923996962afdf4765ec795de0fca9f03f",
     "data/seasons/2027/inputs/captured-team-stats.json": "62b37da0b2fd79d792babeceb24d8c1b4ac24052b298b5fec2d1d22c63ac8667",
-    "data/seasons/2027/inputs/corrections.json": "e3872af18f6d9689c274e79e09323713ab5b218d189ddb7135d227005855524c",
+    "data/seasons/2027/inputs/corrections.json": "04a4b5fa537a98945f9b5946d8b889c85937a267ca9a1349e75d5eed20186818",
     "data/seasons/2027/inputs/dynasty-player-source-review.json": "67bed5591d87ef8c9646fe2536739e2e3f0359f423aed306b14baf13cb804c15",
     "data/seasons/2027/inputs/dynasty-reconciliation.json": "37282f54c8a48e1e3fe42a7b181c8db4757a9339bd07f8638b146a04dad711d6",
     "data/seasons/2027/inputs/excluded-postseason-games.json": "dacace8089b92f190b6964eaa87231742af54342ec8a8832ecb8eece6a868a7a",
-    "data/seasons/2027/inputs/leader-schools.csv": "3c8e9393b42bacba9e209f0d91ab6bc72e8ef60c7cf811b475aa9a644af9dead",
+    "data/seasons/2027/inputs/leader-schools.csv": "fe0d7c701dbdc2a7f2dca69515f46a60dc4095fbe00f440eb5880782b096286c",
     "data/seasons/2027/inputs/national-leaders.json": "40c85d148a8258bf8886a5dd5e4f0695795fda027e44ddea379a233e21fbea93",
     "data/seasons/2027/inputs/national-regular-stats.json": "5daee4088ca677b6780b69c773cc42f498aefb1ad85cc14a917bf4194d34af50",
     "data/seasons/2027/inputs/national-stat-coverage.json": "8d86308548d62ffec131d29db343867602415189f65ce637fde0e830469ab74d",

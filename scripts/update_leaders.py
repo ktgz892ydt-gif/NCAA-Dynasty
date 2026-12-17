@@ -110,10 +110,13 @@ def apply(data, sources):
     return data
 
 
-def apply_schools(data, path):
-    """Attach reviewed player cards after the recorded stats have been rebuilt."""
+def apply_schools(data, path, corrections=()):
+    """Attach reviewed schools and repair transcription errors on those same cards."""
     if not path.exists():
+        if corrections:
+            raise ValueError('Player corrections require school evidence')
         return
+    reviewed = set()
     schools = {r['t'] for r in data['ratings'] if not r.get('syn')}
     with path.open(encoding='utf-8', newline='') as stream:
         for item in csv.DictReader(stream):
@@ -132,6 +135,25 @@ def apply_schools(data, path):
             if item['source'].endswith('.MOV') and not item['frame'].isdigit():
                 raise ValueError(f'Missing frame for {category} row {number}')
             row['team'] = item['team']
+            reviewed.add((category, number, item['team']))
+
+    # Keep the original transcription as the key for the evidence CSV. Only
+    # correct a row when the entire recorded line still matches the review.
+    for fix in corrections:
+        category, number = fix['category'], fix['row']
+        key = (category, number, fix['team'])
+        if key not in reviewed:
+            raise ValueError(f'Missing school evidence for {category} row {number}')
+        reviewed.remove(key)
+        block = data['playerLeaders'][category]
+        row = block['rows'][number - 1]
+        changes = fix.get('values', {})
+        if (row['name'] != fix['expectedName'] or row['values'] != fix['expectedValues']
+                or not fix['name'] or not fix['pos']
+                or block['sortedBy'] in changes or not changes.keys() <= row['values'].keys()):
+            raise ValueError(f'Recheck player card for {category} row {number}')
+        row.update(name=fix['name'], pos=fix['pos'])
+        row['values'].update(changes)
 
 
 def load_sources():

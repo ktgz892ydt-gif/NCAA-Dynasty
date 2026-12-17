@@ -1,4 +1,139 @@
 {
   "season": "2027",
-  "patches": []
+  "patches": [],
+  "leaderCards": [
+    {
+      "category": "BLOCKING",
+      "row": 82,
+      "team": "Duke",
+      "expectedName": "C.Dowvis",
+      "expectedValues": {
+        "GP": 12,
+        "SACK": 5,
+        "SNAPS": 888
+      },
+      "name": "C.Dorris",
+      "pos": "LT"
+    },
+    {
+      "category": "BLOCKING",
+      "row": 84,
+      "team": "James Madison",
+      "expectedName": "C.Rawilsam",
+      "expectedValues": {
+        "GP": 12,
+        "SACK": 5,
+        "SNAPS": 888
+      },
+      "name": "D.Rawls",
+      "pos": "RT"
+    },
+    {
+      "category": "BLOCKING",
+      "row": 98,
+      "team": "Georgia Southern",
+      "expectedName": "J.Peyryond",
+      "expectedValues": {
+        "GP": 12,
+        "SACK": 5,
+        "SNAPS": 845
+      },
+      "name": "J.Perry",
+      "pos": "LG"
+    },
+    {
+      "category": "BLOCKING",
+      "row": 121,
+      "team": "SMU",
+      "expectedName": "A.Macpinny",
+      "expectedValues": {
+        "GP": 12,
+        "SACK": 4,
+        "SNAPS": 855
+      },
+      "name": "A.Hoopii",
+      "pos": "RG"
+    },
+    {
+      "category": "BLOCKING",
+      "row": 145,
+      "team": "Troy",
+      "expectedName": "I.Johhson",
+      "expectedValues": {
+        "GP": 12,
+        "SACK": 4,
+        "SNAPS": 867
+      },
+      "name": "L.Johnson",
+      "pos": "LT"
+    },
+    {
+      "category": "BLOCKING",
+      "row": 170,
+      "team": "Oregon State",
+      "expectedName": "W.Varkihsy",
+      "expectedValues": {
+        "GP": 12,
+        "SACK": 4,
+        "SNAPS": null
+      },
+      "name": "W.Larkins",
+      "pos": "RG",
+      "values": {
+        "SNAPS": 860
+      }
+    },
+    {
+      "category": "KICK RETURN",
+      "row": 65,
+      "team": "Kennesaw State",
+      "expectedName": "G.Patterson",
+      "expectedValues": {
+        "GP": 12,
+        "KR": 14,
+        "YARDS": 416,
+        "AVG": 29.7,
+        "TD": 0,
+        "LONG": 37
+      },
+      "name": "G.Hixon",
+      "pos": "WR"
+    },
+    {
+      "category": "KICK RETURN",
+      "row": 110,
+      "team": "Duke",
+      "expectedName": "C.Hixwn",
+      "expectedValues": {
+        "GP": 12,
+        "KR": 13,
+        "YARDS": 355,
+        "AVG": 27.3,
+        "TD": 0,
+        "LONG": 35
+      },
+      "name": "C.Hix",
+      "pos": "CB"
+    },
+    {
+      "category": "KICK RETURN",
+      "row": 227,
+      "team": "Kentucky",
+      "expectedName": "J.Balterson",
+      "expectedValues": {
+        "GP": 12,
+        "KR": 71,
+        "YARDS": 208,
+        "AVG": 2.9,
+        "TD": 0,
+        "LONG": 37
+      },
+      "name": "J.Patterson",
+      "pos": "HB",
+      "values": {
+        "KR": 7,
+        "AVG": 29.7
+      }
+    }
+  ]
 }

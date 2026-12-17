@@ -75,6 +75,37 @@ class LeaderTests(unittest.TestCase):
         self.assertEqual(live['KICK RETURN']['rows'][1]['team'], 'Utah State')
         self.assertIsNone(live['KICK RETURN']['rows'][2]['team'])
 
+    def test_recovered_cards_and_similar_names(self):
+        moon = self.leaders['DEFENSE']['rows'][313]
+        self.assertEqual((moon['name'], moon['team']), ('D.Moon', 'Western Michigan'))
+        leaders = json.loads((ROOT / 'data/seasons/2027/season.json').read_text())['playerLeaders']
+        blocking = leaders['BLOCKING']['rows']
+        # The two tackles both gave up five sacks in 888 snaps.
+        self.assertEqual([(blocking[i]['name'], blocking[i]['pos'], blocking[i]['team'])
+                          for i in (81, 83)], [('C.Dorris', 'LT', 'Duke'), ('D.Rawls', 'RT', 'James Madison')])
+        self.assertEqual(blocking[169]['values']['SNAPS'], 860)
+        returns = leaders['KICK RETURN']['rows']
+        self.assertIsNone(returns[108]['team'])
+        self.assertEqual((returns[109]['name'], returns[109]['team']), ('C.Hix', 'Duke'))
+        pat = returns[226]
+        self.assertEqual((pat['name'], pat['team']), ('J.Patterson', 'Kentucky'))
+        v = pat['values']
+        self.assertEqual((v['KR'], v['YARDS'], v['AVG']), (7, 208, 29.7))
+
+    def test_recovered_cards_require_matching_evidence(self):
+        folder = ROOT / 'data/seasons/2027'
+        fix = json.loads((folder / 'inputs/corrections.json').read_text())['leaderCards'][0]
+        raw = json.loads((folder / 'leaders/BLOCKING.json').read_text())
+        row = raw['rows'][fix['row'] - 1]
+        row['values']['SNAPS'] += 1
+        self.data['playerLeaders']['BLOCKING'] = raw
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'cards.csv'
+            path.write_text('category,row,name,pos,stat,value,team,source,frame\n'
+                            'BLOCKING,82,C.Dowvis,?,SACK,5,Duke,IMG_5607.MOV,1722\n')
+            with self.assertRaisesRegex(ValueError, 'Recheck player card'):
+                apply_schools(self.data, path, [fix])
+
     def test_card_review_rejects_shifted_rows(self):
         data = copy.deepcopy(self.data)
         data['playerLeaders']['PASSING']['rows'][0]['team'] = None
