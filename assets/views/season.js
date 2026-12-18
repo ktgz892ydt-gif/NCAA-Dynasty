@@ -615,10 +615,24 @@ function renderNatTop(){
 $('#natsearch').addEventListener('input',e=>{natQ=e.target.value.trim().toLowerCase();renderNational();});
 
 /* ---------- player leaders ---------- */
-let leadCat=initial.leadCat||null;
+// Build both defensive rankings from the same recorded players, once per season.
+// Keep the original DEFENSE order intact for source ranks and Ask Dynasty links.
+const leaderLists={...(DATA.playerLeaders||{})};
+for(const [category,stat,columns] of [
+  ['TACKLES FOR LOSS','TFL',['GP','TFL','TAK','SACK']],
+  ['SACKS','SACK',['SACK','GP','TFL','TAK']]
+]){
+  if(!leaderLists.DEFENSE||Object.hasOwn(leaderLists,category))continue;
+  const rows=leaderLists.DEFENSE.rows.filter(r=>Number.isFinite(r.values[stat]));
+  if(!rows.length)continue;
+  rows.sort((a,b)=>b.values[stat]-a.values[stat]||a.name.localeCompare(b.name));
+  leaderLists[category]={sortedBy:stat,columns,rows,fromDefense:true};
+}
+const requestedCategory=initial.view==='leaders'?params.get('category'):null;
+let leadCat=Object.hasOwn(leaderLists,requestedCategory)?requestedCategory:initial.leadCat||null;
 const leaderOrders=new Map();
 const chosenPlayers=selectedKeys('leaders','players');
-if(initial.view==='leaders'&&DATA.playerLeaders?.[leadCat]?.columns.includes(params.get('sort'))){
+if(initial.view==='leaders'&&leaderLists[leadCat]?.columns.includes(params.get('sort'))){
   leaderOrders.set(leadCat,{key:params.get('sort'),desc:params.get('order')!=='asc'});
 }
 $('#lead-clear').onclick=()=>{
@@ -640,13 +654,7 @@ function leaderSchool(row){
   return el('td',{class:'lft'},[school,' ',badge]);
 }
 function renderLeaders(){
-  const L={...(DATA.playerLeaders||{})};
-  const tflCategory='TACKLES FOR LOSS';
-  if(L.DEFENSE){
-    L[tflCategory]={sortedBy:'TFL',columns:['GP','TFL','TAK','SACK'],
-      rows:L.DEFENSE.rows.filter(r=>typeof r.values.TFL==='number')
-        .slice().sort((a,b)=>b.values.TFL-a.values.TFL||a.name.localeCompare(b.name))};
-  }
+  const L=leaderLists;
   const cats=Object.keys(L);
   const note=$('#lead-note');
   if(!cats.length){
@@ -659,25 +667,25 @@ function renderLeaders(){
   cats.forEach(c=>{const o=el('option',{value:c},c);if(c===leadCat)o.selected=true;sel.append(o);});
   sel.onchange=()=>{
     leadCat=sel.value;chosenPlayers.clear();
-    if(route('leaders').has('category')){
-      routes.set('leaders',new URLSearchParams({category:leadCat}));onView('leaders',route('leaders'));
-    }
+    routes.set('leaders',new URLSearchParams({category:leadCat}));
+    onView('leaders',route('leaders'));
     renderLeaders();
+    $('#leadtbl').parentElement.scrollTo(0,0);
   };
   $('#lead-clear').hidden=!chosenPlayers.size;
   const d=L[leadCat], t=$('#leadtbl'); t.innerHTML='';
   // Capture completeness describes the recorded list, not every national player.
   const depth=(DATA.leaderDepth||{})[leadCat]||d.rows.length;
   const whole=(DATA.leaderComplete||{})[leadCat];
-  const isTfl=leadCat===tflCategory;
-  const scope=DATA.leaderCoverage?.[isTfl?'DEFENSE':leadCat]?.scope||'';
+  const rankedStat=d.fromDefense?d.sortedBy:null;
+  const scope=DATA.leaderCoverage?.[rankedStat?'DEFENSE':leadCat]?.scope||'';
   const verified=d.rows.filter(r=>r.team).length;
   const inferred=d.rows.filter(r=>r.teamInference).length;
   const schoolNote=inferred
     ? `Schools: ${verified} confirmed, ${inferred} inferred, ${depth-verified-inferred} unverified. Unmarked schools are confirmed. Select Inferred for details.`
     : `Teams verified for ${verified} of ${depth} rows.`;
-  const coverage=isTfl
-    ? 'Captured rank uses TFL, with ties sharing a rank. The recording was ordered by total tackles, so players outside this list may have more TFL.'
+  const coverage=rankedStat
+    ? `Captured rank uses ${rankedStat==='SACK'?'defensive sacks':'tackles for loss'}, with ties sharing a rank. The recording was ordered by total tackles, so other players may rank higher nationally.`
     : leadCat==='DEFENSE'
     ? 'TFL means tackles for loss. The recorded list covers only part of the national field.'
     : (whole?'The recording reaches the end of the list. ':'The recording covers part of the list. ')+
@@ -686,7 +694,7 @@ function renderLeaders(){
     'Select a column to sort. Select it again to reverse the order.'].filter(Boolean).join(' ');
   const derivedCols=new Set(d.derived||[]);
   if(derivedCols.size)note.textContent+=` ${d.derived.join(' and ')} are calculated from the recorded stats.`;
-  const rankLabel=isTfl?'Captured rank':'#';
+  const rankLabel=rankedStat?'Captured rank':'#';
   const columns=[rankLabel,'Player','Team','Pos',...d.columns];
   const order=leaderOrders.get(leadCat)||{key:d.sortedBy||rankLabel,desc:!!d.sortedBy};
   const head=el('tr');
@@ -718,7 +726,7 @@ function renderLeaders(){
   // Compute ranks before sorting so each one stays with its recorded player.
   let rank=0;
   const rows=d.rows.map((r,i)=>{
-    if(!isTfl||!i||r.values.TFL!==d.rows[i-1].values.TFL)rank=i+1;
+    if(!rankedStat||!i||r.values[rankedStat]!==d.rows[i-1].values[rankedStat])rank=i+1;
     const value=order.key===rankLabel?rank:order.key==='Player'?r.name:
       order.key==='Team'?(r.team||r.teamInference?.school):order.key==='Pos'?(r.pos==='?'?null:r.pos):r.values[order.key];
     return {r,rank,value};

@@ -1,0 +1,10 @@
+{
+  "name": "ask-dynasty",
+  "main": "cloudflare/worker.js",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "secrets": { "required": ["OPENAI_API_KEY"] },
+  // Deploy to the existing Worker. Wrangler reuses its bound LIMITS database.
+  "d1_databases": [{ "binding": "LIMITS" }]
+}

@@ -161,7 +161,7 @@ assert.equal((await request({method:'OPTIONS'})).status,204);
 assert.equal((await request({env:{}})).status,503);
 assert.equal((await request({env:{LIMITS:env.LIMITS}})).status,503);
 assert.equal((await request({env:{OPENAI_API_KEY:'fake-key'}})).status,503);
-assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-2',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
+assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-3',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
 assert.equal((await request({origin:'https://someone.example'})).status,403);
 assert.equal((await request({payload:{question:'x'.repeat(501),selected:'2027'}})).status,400);
 assert.equal(calls.length,0);

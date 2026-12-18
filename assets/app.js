@@ -1,4 +1,4 @@
-import {mountSeason} from './views/season.js?v=20261217-2';
+import {mountSeason} from './views/season.js?v=20261217-4';
 import {renderHistory} from './views/history.js?v=20261217-2';
 const $=s=>document.querySelector(s);
 const panel=$('#season-panel'), tabs=$('#season-tabs'), status=$('#load-status'), historyPanel=$('#history-panel');
@@ -66,7 +66,6 @@ async function selectSeason(id,view=null,mode='push',params=new URLSearchParams(
       if(Object.hasOwn(d.nationalLeaders||{},key))initial.natStat=key;
       if(params.has('table'))initial.natView=params.get('table')==='quads'?'quads':'ratings';
     }
-    if(section==='leaders'&&Object.hasOwn(d.playerLeaders||{},params.get('category')))initial.leadCat=params.get('category');
     if(section==='h2h'&&key)initial.h2hStat=key;
     current=mountSeason(panel,d,initial,(v,filters)=>address(id,v,'push',filters));
     activeId=id;panel.hidden=false;panel.removeAttribute('aria-busy');panel.setAttribute('aria-labelledby','season-'+id);

@@ -24,7 +24,7 @@ try{
       await page.locator(`[data-v="${view}"]`).click();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${view} overflows at ${width}`);
     }
-    for(const category of ['PASSING','DEFENSE','TACKLES FOR LOSS','KICKING']){
+    for(const category of ['PASSING','DEFENSE','TACKLES FOR LOSS','SACKS','KICKING']){
       await page.locator('#leadpick').selectOption(category);
       assert.ok((await page.locator('#lead-note').innerText()).includes('12-game regular-season window'));
       assert.ok((await page.locator('#lead-note').innerText()).includes('ambiguous matches are withheld'));

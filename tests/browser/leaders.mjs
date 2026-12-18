@@ -52,9 +52,29 @@ try{
   await sort('Pos').click();
   await sort('Captured rank').click();
   assert.deepEqual(await cells(1),ranks);
+  await pick.selectOption('SACKS');
+  assert.equal(new URL(page.url()).searchParams.get('category'),'SACKS');
+  await page.reload();
+  await table.locator('tbody tr').first().waitFor();
+  assert.equal(await pick.inputValue(),'SACKS');
+  assert.match(await page.locator('#lead-note').innerText(),/defensive sacks/);
+  const sacks=await cells(5);
+  assert.equal(sacks.length,395);
+  assert.deepEqual(sacks.slice(0,3),['9.5','8.5','6.5']);
+  assert.deepEqual((await cells(2)).slice(0,3),['Q.Bird','W.Gerig','N.Patterson']);
+  assert.deepEqual((await cells(3)).slice(0,3),['Central Michigan','Western Michigan','Eastern Michigan']);
+  assert.deepEqual((await cells(1)).slice(3,7),['4','5','5','7']);
+  await sort('SACK').click();
+  assert.deepEqual(await cells(5),sacks.slice().reverse());
+  await sort('Captured rank').click();
+  assert.deepEqual(await cells(5),sacks);
   await page.getByRole('tab',{name:'2026'}).click();
   await page.waitForURL('**season=2026**');
-  for(const category of ['DEFENSE','TACKLES FOR LOSS']){
+  assert.equal(await pick.inputValue(),'SACKS');
+  assert.equal((await cells(5)).length,400);
+  assert.deepEqual((await cells(5)).slice(0,5),['5.5','5.5','5.5','5.5','4.5']);
+  assert.deepEqual((await cells(1)).slice(0,5),['1','1','1','1','5']);
+  for(const category of ['DEFENSE','TACKLES FOR LOSS','SACKS']){
     await pick.selectOption(category);
     assert.match(await page.locator('#lead-note').innerText(),/52 confirmed, 66 inferred, 282 unverified/);
     for(const [name,school,detail] of [['J.Hayden','Purdue','transfer'],['C.Willich','Iowa State','share colors']]){

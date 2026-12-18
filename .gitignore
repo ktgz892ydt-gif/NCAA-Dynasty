@@ -2,3 +2,9 @@ __pycache__/
 *.py[cod]
 .venv/
 .DS_Store
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+node_modules/

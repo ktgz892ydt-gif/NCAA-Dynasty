@@ -12,7 +12,7 @@ python3 -B scripts/preview.py --port 8765
 
 ## Browse
 
-[Ask Dynasty](docs/ask-dynasty.md) adds a public chatbot for questions about published seasons. The setup guide covers the Cloudflare Worker, usage limits and testing.
+[Ask Dynasty](docs/ask-dynasty.md) adds a public chatbot for questions about published seasons. The setup guide covers automatic Cloudflare Worker deployments from GitHub, usage limits and testing. GitHub Pages serves the dashboard separately.
 
 Choose a year above the existing Dynasty, Head-to-Head, Schedules, National and Leaders navigation. All summaries, ratings, explanations and coverage notes follow that year. Links retain the selected year and section, for example `?season=2026&view=sched`.
 
@@ -105,7 +105,7 @@ Initialization creates blank, unpublished inputs. Publishing updates the local m
 - The 2026 scoreboard/statistics cover the regular-season capture. Separately reported championship, bowl and final CFP outcomes do not imply that postseason box scores are included.
 - Ratings are season-relative. Method versions, game lengths and coverage should be considered when comparing years.
 - Missing values stay `null`, displayed as a dash; absent stats are never copied from the previous season.
-- A complete recording can still be a capped player list. The TFL view ranks captured players only.
+- A complete recording can still be a capped player list. The Tackles for Loss and Sacks categories rank only recorded defensive players. Ties share a rank, and half-sacks count.
 - For standard seasons, scoreboard-derived records, points, MOV, Pythagorean expectation, SRS, Elo, Bradley–Terry, Glicko, SOS, SOR, WAPB, FOOT, quadrant records and adjusted scoring efficiency are generated. Other measures require verified season inputs; missing ones stay blank. The special 2026 AV reconciliation does not run on another year.
 - SOR needs at least 25 eligible teams and a valid probability fit. In-progress data can leave it unavailable.
 

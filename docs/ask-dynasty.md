@@ -2,13 +2,36 @@
 
 The public dashboard remains on GitHub Pages. The chat uses the Worker at https://ask-dynasty.p64zwdpy7n.workers.dev and accepts requests from https://ktgz892ydt-gif.github.io. Keep the production host in assets/ask.js and the exact allowed origin in cloudflare/worker.js in sync if either changes.
 
-## Deploy the Worker first
+## Connect GitHub to the existing Worker once
 
-1. Keep the active personal OpenAI project key in the encrypted Cloudflare secret `OPENAI_API_KEY`. Visitors can use the chat without signing in. Anyone who can reach the chat can consume the shared allowance.
-2. Keep the existing D1 binding `LIMITS`. On a new Worker, create a D1 database such as `ask-dynasty-usage`, then use Add a binding → D1 database and name the binding `LIMITS`. The Worker creates its counters automatically. If the binding is unavailable, the Worker pauses paid requests.
-3. In the Worker dashboard, click **Edit code**, select the existing script and replace it with [cloudflare/worker.js](../cloudflare/worker.js). Click **Deploy**. Never paste the API key into the script. Changes to this file in GitHub require a separate Cloudflare deployment.
-4. Open the [Worker status](https://ask-dynasty.p64zwdpy7n.workers.dev/). Check that `release` is `20261217-2`, `model` is `gpt-6.2-sol`, and `reasoningEffort` is `medium`. Confirm that `queryVersion` is `2`, `access` says `public` and both `configured` and `sharedLimits` are true. This check makes no OpenAI calls. The former group secret is unused and can be removed after deployment.
-5. In GitHub Desktop, commit the dashboard changes and push. Once Pages updates, refresh Dynasty HQ and ask “How many teams had a tougher schedule and fewer wins than Western Michigan in 2027?” The expected answer is 70 of 138 FBS teams. Expand Show data to inspect the conditions and matching examples. This step makes live model calls.
+1. In GitHub Desktop, commit and push the changes to `main`, including [wrangler.jsonc](../wrangler.jsonc). Keep GitHub Pages enabled for the dashboard.
+2. In Cloudflare, open **Workers & Pages → ask-dynasty**. Confirm the existing production **Bindings** show `LIMITS` pointing to the current D1 database. Note the database name so you can compare it after deployment. Confirm **Settings → Variables and Secrets** lists `OPENAI_API_KEY` as a secret. Keep the key there. Never put it in GitHub or build variables.
+3. Open **Settings → Builds → Connect** on this same Worker. Choose GitHub, authorize access to just `ktgz892ydt-gif/NCAA-Dynasty` and select that repository. Use Cloudflare's automatically generated build token. See [Connect an existing Worker](https://developers.cloudflare.com/workers/ci-cd/builds/#connect-an-existing-worker).
+4. Use these [build settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Root directory | Repository root (default) |
+| Build command | `node tests/ask-dynasty.mjs` |
+| Deploy command | `npx --yes wrangler@4.175.0 deploy` |
+| Non-production branch builds | Off |
+| Node version | 24 (set `NODE_VERSION` to `24` if needed) |
+
+5. Save the connection. Under **Settings → Build → Build watch paths**, replace the default `*` include with two separate entries, `cloudflare/*` and `wrangler.jsonc`. Leave exclusions empty. [Watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/) are relative to the repository root. Changes to dashboard files and season data alone normally skip the Worker build.
+6. Check **Deployments** for a successful build of the latest commit on `main`. If connecting did not start a build, add a comment to `cloudflare/worker.js` and push it to trigger the first build. Verify the status below.
+
+## Verify a deployment
+
+Open [Worker status](https://ask-dynasty.p64zwdpy7n.workers.dev/). For the first automated release, expect `release` to be `20261217-3`, `configured` and `sharedLimits` both true, `queryVersion` 2, `access` public, `model` gpt-6.2-sol and `reasoningEffort` medium. This check makes no OpenAI calls. Confirm **Bindings → LIMITS** still shows the original database. The status flags confirm presence only.
+
+Wrangler looks for the existing D1 binding by name. A missing binding can cause [automatic provisioning](https://developers.cloudflare.com/workers/wrangler/configuration/#automatic-provisioning) of a fresh database with empty counters. If the database has changed, restore the original binding before using chat. To permanently pin it, add the existing database's `database_id` alongside `binding` in the Wrangler configuration.
+
+For an optional paid check, refresh Dynasty HQ and ask “How many teams had a tougher schedule and fewer wins than Western Michigan in 2027?” Expect 70 of 138 FBS teams. Expand Show data to check the filters.
+
+## Future updates
+
+Edit the Worker in GitHub and push to `main`. Cloudflare runs the offline chat tests before deploying. The separate GitHub Actions checks and GitHub Pages publication run independently. Keep changes to the browser and Worker compatible during rollout. Direct dashboard edits can be overwritten on the next build. If a release breaks chat, roll back under **Deployments** and revert the affected change in GitHub before the next push.
 
 ## Operation and cost
 

@@ -1,4 +1,4 @@
-// Ask Dynasty — paste this entire module into the ask-dynasty Worker.
+// Ask Dynasty — deployed from main by Cloudflare Workers Builds.
 // Keep OPENAI_API_KEY in Worker secrets. Bind LIMITS to D1 before enabling public chat.
 const ORIGIN = 'https://ktgz892ydt-gif.github.io';
 const model = 'gpt-6.2-sol';
@@ -102,7 +102,7 @@ export default {
     const reply=(value,status=200)=>Response.json(value,{status,headers});
     const ready=!!env.OPENAI_API_KEY?.trim();
     if(request.method==='GET' && path==='/'){
-      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-2',model,reasoningEffort,configured:ready,sharedLimits:!!env.LIMITS});
+      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-3',model,reasoningEffort,configured:ready,sharedLimits:!!env.LIMITS});
     }
     if(request.headers.get('Origin')!==ORIGIN) return reply({error:'Use Dynasty HQ.'},403);
     headers['Access-Control-Allow-Origin']=ORIGIN;
