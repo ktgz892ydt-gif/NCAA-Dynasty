@@ -4,6 +4,8 @@ One static website for the Western Michigan, Eastern Michigan and Central Michig
 
 [Cloudflare dashboard](https://ask-dynasty.p64zwdpy7n.workers.dev/) after deployment · [GitHub Pages fallback](https://ktgz892ydt-gif.github.io/NCAA-Dynasty/)
 
+After connecting GitHub, push a commit to `main` to trigger the first Cloudflare build. Check [deployment instructions](docs/ask-dynasty.md#verify-the-first-site-deployment) and [Worker status](https://ask-dynasty.p64zwdpy7n.workers.dev/status) before sharing the new link.
+
 The **2027 update** includes 842 regular-season games, with exactly 12 games for every real team. Recorded championship and bowl contributions are removed before rates are recomputed. All 26 videos and two additional images are incorporated. The J. Taylor equal splits are labeled estimates, and other source limits remain explicit. See the [2027 source notes](data/seasons/2027/source-notes.md) and [capture status](data/seasons/2027/pending-capture.md). Preview locally:
 
 ```sh
