@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
+import {mock} from 'node:test';
 import worker from '../cloudflare/worker.js';
 import {pooled,preference} from '../assets/ask-metrics.js';
 import {query} from '../assets/ask-data.js';
@@ -139,23 +140,37 @@ assert.equal(retainFilters('Do the same for Western.',swap,{lookups:[priorGame,p
 assert.deepEqual(retainFilters('Do the same for Western.',{...swap,kind:'teams'},memory).filters,[]);
 console.log('Relative periods, continuations, resets and unavailable years passed.');
 
+mock.timers.enable({apis:['Date'],now:Date.UTC(2026,11,31,23,59)});
 const db=new DatabaseSync(':memory:');
-const env={OPENAI_API_KEY:'fake-key',LIMITS:{
+db.exec('CREATE TABLE dynasty_calls (period TEXT PRIMARY KEY, n INTEGER NOT NULL)');
+const env={OPENAI_API_KEY:'fake-key',CHAT_RATE:{limit:async()=>({success:true})},LIMITS:{
   prepare(sql){const s=db.prepare(sql);return {run:()=>s.run(),bind:(...args)=>({run:()=>({meta:s.run(...args)})})};}
 }};
 const origin='https://ktgz892ydt-gif.github.io';
 const calls=[];
 const request=(opts={})=>worker.fetch(new Request('https://worker.test/'+(opts.path??'plan'),{
-  method:opts.method||'POST',headers:{Origin:opts.origin||origin,'Content-Type':'application/json'},
-  body:opts.method?undefined:JSON.stringify(opts.payload||{question:'How did Western do?',selected:'2027'})
+  method:opts.method||'POST',headers:{Origin:opts.origin||origin,'Content-Type':'application/json',...opts.headers},
+  body:opts.method?undefined:opts.raw??JSON.stringify(opts.payload||{question:'How did Western do?',selected:'2027'})
 }),opts.env||env);
+let verification,reportedUsage=321,modelTimesOut=false;
+const verifiedTokens=new Set();
 globalThis.fetch=async(url,init)=>{
+  if(url==='https://challenges.cloudflare.com/turnstile/v0/siteverify'){
+    assert.equal(init.body.get('secret'),'test-widget-secret');
+    const token=init.body.get('response');
+    const success=!verifiedTokens.has(token);
+    verifiedTokens.add(token);
+    return Response.json({success,hostname:'worker.test',action:'plan',...verification});
+  }
   assert.equal(url,'https://api.openai.com/v1/responses');
   assert.equal(init.headers.Authorization,'Bearer '+env.OPENAI_API_KEY);
   assert.ok(!init.body.includes(env.OPENAI_API_KEY));
+  assert.ok(!init.body.includes('test-widget-secret'));
+  assert.ok(!init.body.includes('widget-proof'));
   const data=JSON.parse(init.body);calls.push(data);
+  if(modelTimesOut)throw Error('Timeout');
   const text=data.text?JSON.stringify(base):'Answer';
-  return Response.json({status:'completed',output:[{type:'reasoning',summary:[]},{type:'message',content:[{type:'output_text',text}]}]});
+  return Response.json({status:'completed',usage:{output_tokens:reportedUsage},output:[{type:'reasoning',summary:[]},{type:'message',content:[{type:'output_text',text}]}]});
 };
 for(const allowed of [origin,'https://worker.test']){
   const preflight=await request({method:'OPTIONS',origin:allowed});
@@ -168,7 +183,7 @@ assert.equal((await request({origin:'https://worker.test.invalid'})).status,403)
 assert.equal((await request({env:{}})).status,503);
 assert.equal((await request({env:{LIMITS:env.LIMITS}})).status,503);
 assert.equal((await request({env:{OPENAI_API_KEY:'fake-key'}})).status,503);
-assert.deepEqual(await (await request({method:'GET',path:'status'})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-4',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
+assert.deepEqual(await (await request({method:'GET',path:'status'})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261218-1',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true,edgeLimits:true,botCheck:false});
 assert.equal((await request({origin:'https://someone.example'})).status,403);
 assert.equal((await request({payload:{question:'x'.repeat(501),selected:'2027'}})).status,400);
 assert.equal(calls.length,0);
@@ -195,10 +210,71 @@ for(const call of calls){
   assert.equal(call.max_output_tokens,4096);
   assert.equal(call.store,false);
 }
-db.exec('UPDATE dynasty_calls SET n=1800 WHERE length(period)=7');
-assert.equal((await request({origin:'https://worker.test'})).status,429);
-db.exec('UPDATE dynasty_calls SET n=90 WHERE length(period)=10');
-db.exec('UPDATE dynasty_calls SET n=0 WHERE length(period)=7');
-assert.equal((await request()).status,429);
+const iso=new Date().toISOString(), day=iso.slice(0,10),month=iso.slice(0,7);
+const count=key=>db.prepare('SELECT n FROM dynasty_calls WHERE period=?').get(key)?.n||0;
+const set=(key,n)=>db.prepare('INSERT OR REPLACE INTO dynasty_calls VALUES (?,?)').run(key,n);
+const snapshot=()=>db.prepare('SELECT * FROM dynasty_calls ORDER BY period').all();
+assert.equal(count(day),4);
+assert.equal(count('output:'+month),4*321);
+const guarded={...env,TURNSTILE_SITE_KEY:'public-widget',TURNSTILE_SECRET_KEY:'test-widget-secret'};
+const withToken=token=>({env:guarded,origin:'https://worker.test',headers:{'X-Dynasty-Verification':token}});
+for(const opts of [
+  {env:{...env,CHAT_RATE:null}}, {env:{...env,TURNSTILE_SECRET_KEY:' '}}, {env:{...env,TURNSTILE_SITE_KEY:'public-widget'}},
+  {env:{...env,TURNSTILE_SECRET_KEY:'test-widget-secret'}},
+  {env:{...env,CHAT_RATE:{limit(){throw Error();}}}}, {env:{...env,LIMITS:{prepare(){throw Error();}}}}
+])assert.equal((await request(opts)).status,503);
+assert.equal((await request({env:{...env,CHAT_RATE:{limit:()=>({success:false})}}})).status,429);
+assert.equal((await request({raw:'"'+ 'é'.repeat(6100) +'"'})).status,413);
+assert.equal((await request({raw:'not json'})).status,400);
+for(const path of ['plan','answer']){
+  const res=await request({path,env:guarded,payload:{question:'Check',selected:'2027',facts:[]}});
+  assert.equal(res.status,403);
+  assert.equal((await res.json()).code,'verify');
+}
+verification={hostname:'unknown.example'};
+assert.equal((await request(withToken('widget-proof-1'))).status,403);
+verification={action:'answer'};
+assert.equal((await request(withToken('widget-proof-2'))).status,403);
 assert.equal(calls.length,4);
-console.log('Public Worker routing, response handling and usage counters passed.');
+assert.equal(count(day),4);
+verification={};
+assert.equal((await request(withToken('widget-proof-3'))).status,200);
+assert.equal((await request(withToken('widget-proof-3'))).status,403);
+assert.equal(count(day),5);
+const limits=[[iso.slice(0,16),6],[iso.slice(0,13),16],[day,32],[month,180],
+  ['output:'+day,16384-4095],['output:'+month,98304-4095],['paused',1]];
+for(const [key,limit] of limits){
+  const earlier=count(key);
+  set(key,limit);
+  const before=snapshot();
+  assert.equal((await request()).status,429,key);
+  assert.deepEqual(snapshot(),before,key);
+  set(key,earlier);
+}
+assert.equal(calls.length,5);
+// One available slot shared by both routes and origins.
+const lastSlot=await Promise.all([request(),request({origin:'https://worker.test',path:'answer',payload:{question:'Test',facts:[]}})]);
+assert.deepEqual(lastSlot.map(r=>r.status).sort(),[200,429]);
+assert.equal(count(day),6);
+set(iso.slice(0,16),0);
+reportedUsage=undefined;
+const reserved=count('output:'+day);
+assert.equal((await request()).status,200);
+assert.equal(count('output:'+day),reserved+4096);
+// Unknown provider usage stays charged to the reservation's original period.
+mock.timers.tick(60000);
+reportedUsage=100;
+assert.equal((await request()).status,200);
+assert.equal(count('2027-01'),1);
+assert.equal(count('output:2027-01-01'),100);
+assert.equal(count('output:'+day),reserved+4096);
+modelTimesOut=true;
+assert.equal((await request()).status,503);
+assert.equal(count('output:2027-01-01'),100+4096);
+modelTimesOut=false;
+db.exec('DROP TABLE dynasty_calls');
+const callsBeforeMissingTable=calls.length;
+assert.equal((await request()).status,503);
+assert.equal(calls.length,callsBeforeMissingTable);
+mock.timers.reset();
+console.log('Public routing, visitor checks, atomic shared caps, output budgets and spending pause passed.');

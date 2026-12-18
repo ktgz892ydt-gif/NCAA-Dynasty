@@ -56,7 +56,7 @@ Additional national keys where recorded include twoMade, twoAtt, rztd, rzfg, rzt
 const flexibleWriter = writer.replace('Use plain text, up to 120 words or a short requested list.', 'Use conversational plain text. Be brief by default, with more detail or a short list when requested. Use short paragraphs and explain the reasoning for an opinion.') + `
 For analysis, give a clear assessment using specific comparisons from the facts. Weigh counterevidence such as weaker opposition or missing games. Describe observed associations and explicitly flag what cannot be established. Never invent causes, coaching decisions, injuries, stats or differences. The interface displays sortable results and charts separately. Prefer a short takeaway over repeating rows. Never claim to have opened a view. Treat recordedAmongMatches as field-specific coverage. Report partial coverage in the conclusion and never call a subset the national leader. Combined rates use total opportunities, passer ratings use combined passing totals. Use history to resolve references. Use only current facts for numbers and periods. Each lookup has its own years, teams, and filters. Keep the conclusion within those bounds even if the previous reply used other years. Clearly distinguish hypothetical outcomes from recorded results. Numeric summaries refer to all matches before the sample limit. Never combine percentages by addition. Use the requested scope and compare the requested groups directly. Start with the overall conclusion for overall questions. Facts with the same lookup number are supporting data for one question. Do not double-count combined totals alongside individual seasons. avg_ fields are means of season values. Game records and scoring summaries cover all matching team perspectives before sample limits. Use distinctGames for unique game counts. In head-to-head results the first team is the focus. Season change compares the last and first years. Distinguish team-seasons from distinct teams and head-to-head from independent schedules. Use every relevant lookup, state specific coverage gaps, and avoid claiming a missing year just because one measure is unavailable. No guesses about user intent from the dashboard.`;
 
-async function ask(env, data, planning) {
+async function ask(env, data, planning, outputPeriods) {
   const flexible=data.queryVersion===2;
   const body = {
     model, store:false, reasoning:{effort:reasoningEffort}, max_output_tokens:maxOutputTokens,
@@ -64,7 +64,7 @@ async function ask(env, data, planning) {
   };
   if(planning) body.text={format:{type:'json_schema',name:'dynasty_query',strict:true,schema:flexible?batch:plan}};
   const response=await fetch('https://api.openai.com/v1/responses',{
-    method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
+    method:'POST',redirect:'error',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
     body:JSON.stringify(body),signal:AbortSignal.timeout(30000)
   });
   if(!response.ok){
@@ -74,25 +74,71 @@ async function ask(env, data, planning) {
     return {error:'OpenAI is temporarily unavailable.'};
   }
   const result=await response.json();
+  // Reclaim unused output only when the provider reports a valid count.
+  const used=result.usage?.output_tokens;
+  if(Number.isSafeInteger(used) && used>=0 && used<maxOutputTokens){
+    try{
+      await env.LIMITS.prepare('UPDATE dynasty_calls SET n=n-? WHERE period IN (?,?)')
+        .bind(maxOutputTokens-used,...outputPeriods).run();
+    }catch{
+      // The reservation already bounded this call. Return the answer and never retry a refund.
+    }
+  }
   const text=result.output?.flatMap(m=>m.content||[]).find(c=>c.type==='output_text')?.text;
   if(!text||result.status!=='completed') return {error:'No complete answer. Try a shorter question.'};
   return planning?{plan:JSON.parse(text)}:{answer:text};
 }
 
-// A short burst guard for each running Worker instance. Bind LIMITS (D1)
-// for shared, persistent caps. Only counter names and counts are stored.
-let minute=-1, calls=0;
-async function allow(db){
-  const now=new Date(), stamp=Math.floor(now.getTime()/60000);
-  if(minute!==stamp){minute=stamp;calls=0;}
-  if(++calls>24) return false;
-  const day=now.toISOString().slice(0,10);
-  await db.prepare('CREATE TABLE IF NOT EXISTS dynasty_calls (period TEXT PRIMARY KEY, n INTEGER NOT NULL)').run();
-  for(const [period,cap] of [[day,90],[day.slice(0,7),1800]]){
-    const out=await db.prepare('INSERT INTO dynasty_calls(period,n) VALUES (?,1) ON CONFLICT(period) DO UPDATE SET n=n+1 WHERE n<?').bind(period,cap).run();
-    if(!out.meta.changes) return false;
-  }
-  return true;
+// Keep the existing UTC day and month keys so a rollout preserves spent calls.
+async function reserve(db){
+  const stamp=new Date().toISOString(), day=stamp.slice(0,10), month=stamp.slice(0,7);
+  const outputPeriods=['output:'+day,'output:'+month];
+  // A fresh or misbound D1 without the existing table must fail closed.
+  // SQLite admits all six increments in one write or none, even across locations.
+  // A nonzero operator-controlled "paused" row prevents new reservations.
+  const result=await db.prepare(`
+    WITH quotas(period, amount, cap) AS (VALUES
+      (?,1,6), (?,1,16), (?,1,32), (?,1,180), (?,?,16384), (?,?,98304)
+    )
+    INSERT INTO dynasty_calls(period,n)
+    SELECT period, amount FROM quotas
+    WHERE NOT EXISTS (
+      SELECT 1 FROM quotas JOIN dynasty_calls USING(period) WHERE n + amount > cap
+    ) AND NOT EXISTS (SELECT 1 FROM dynasty_calls WHERE period='paused' AND n<>0)
+    ON CONFLICT(period) DO UPDATE SET n=dynasty_calls.n+excluded.n
+  `).bind(stamp.slice(0,16),stamp.slice(0,13),day,month,
+    outputPeriods[0],maxOutputTokens,outputPeriods[1],maxOutputTokens).run();
+  return result.meta.changes===6 ? outputPeriods : null;
+}
+
+async function readPayload(request,max){
+  const reader=request.body?.getReader();
+  if(!reader) throw Error();
+  const bytes=new Uint8Array(max);
+  let size=0;
+  try{
+    while(true){
+      const {value,done}=await reader.read();
+      if(done)break;
+      if(value.byteLength>max-size){
+        await reader.cancel();
+        return undefined;
+      }
+      bytes.set(value,size);
+      size+=value.byteLength;
+    }
+  }finally{reader.releaseLock();}
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes.subarray(0,size)));
+}
+
+async function verifyVisitor(secret,token,origin,route){
+  const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(6000),
+    body:new URLSearchParams({secret,response:token})
+  });
+  if(!response.ok)throw Error();
+  const result=await response.json();
+  return result.success===true && result.hostname===new URL(origin).hostname && result.action===route;
 }
 
 export default {
@@ -102,19 +148,22 @@ export default {
     const headers={'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
     const reply=(value,status=200)=>Response.json(value,{status,headers});
     const ready=!!env.OPENAI_API_KEY?.trim();
+    const sitekey=env.TURNSTILE_SITE_KEY?.trim(), secret=env.TURNSTILE_SECRET_KEY?.trim();
+    const verificationConfigured=env.TURNSTILE_SITE_KEY!==undefined || env.TURNSTILE_SECRET_KEY!==undefined;
     if(request.method==='GET' && path==='/status'){
-      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-4',model,reasoningEffort,configured:ready,sharedLimits:!!env.LIMITS});
+      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261218-1',model,reasoningEffort,configured:ready,sharedLimits:!!env.LIMITS,edgeLimits:!!env.CHAT_RATE,botCheck:!!(sitekey && secret)});
     }
     if(!['/plan','/answer'].includes(path)) return reply({error:'Unknown route.'},404);
     const origin=request.headers.get('Origin');
     if(origin!==url.origin && origin!==PAGES_ORIGIN) return reply({error:'Use Dynasty HQ.'},403);
     headers['Access-Control-Allow-Origin']=origin;
-    headers['Access-Control-Allow-Headers']='Content-Type';
+    headers['Access-Control-Allow-Headers']='Content-Type, X-Dynasty-Verification';
     headers['Access-Control-Allow-Methods']='POST, OPTIONS';
     if(request.method==='OPTIONS') return new Response(null,{status:204,headers});
     if(request.method!=='POST') return reply({error:'Unknown route.'},404);
     // Public requests must always go through the shared daily and monthly counters.
-    if(!ready||!env.LIMITS) return reply({error:'Ask Dynasty needs its API key and usage limits configured.'},503);
+    if(!ready||!env.LIMITS||!env.CHAT_RATE) return reply({error:'Ask Dynasty needs its API key and usage limits configured.'},503);
+    if(verificationConfigured && !(sitekey && secret))return reply({error:'Visitor verification needs to be configured.'},503);
     const planning=path==='/plan';
     if(request.headers.get('Content-Type')?.split(';')[0]!=='application/json') return reply({error:'Expected JSON.'},415);
     const max=planning?12000:24000;
@@ -122,15 +171,24 @@ export default {
     if(length>max) return reply({error:'Try a narrower question.'},413);
     let data;
     try{
-      const raw=await request.text();
-      if(raw.length>max) return reply({error:'Try a narrower question.'},413);
-      data=JSON.parse(raw);
+      data=await readPayload(request,max);
+      if(data===undefined) return reply({error:'Try a narrower question.'},413);
       if(typeof data?.question!=='string'||!data.question.trim()||data.question.length>500 ||
          (planning?!data.selected:!data.facts)) throw Error();
     }catch{return reply({error:'Please ask a short question.'},400);}
     try{
-      if(!await allow(env.LIMITS)) return reply({error:'Shared usage limit reached. Try again later.'},429);
-      const result=await ask(env,data,planning);
+      const token=request.headers.get('X-Dynasty-Verification');
+      if(sitekey && !token)return reply({code:'verify',sitekey,error:'Please complete the visitor check.'},403);
+      if(sitekey && token.length>2048)return reply({error:'Invalid visitor check.'},403);
+      // Cloudflare supplies the connecting address. The app never writes it to D1.
+      const edge=await env.CHAT_RATE.limit({key:request.headers.get('CF-Connecting-IP')||'unknown'});
+      if(!edge.success)return reply({error:'Too many requests from this connection. Try again in a minute.'},429);
+      if(sitekey && !await verifyVisitor(secret,token,origin,path.slice(1))){
+        return reply({error:'Visitor verification expired or failed. Please try again.'},403);
+      }
+      const outputPeriods=await reserve(env.LIMITS);
+      if(!outputPeriods)return reply({error:'Paid chat is paused or its shared allowance has been reached. Try again later.'},429);
+      const result=await ask(env,data,planning,outputPeriods);
       return reply(result,result.error?502:200);
     }catch{return reply({error:'Ask Dynasty could not finish. Please try again later.'},503);}
   }

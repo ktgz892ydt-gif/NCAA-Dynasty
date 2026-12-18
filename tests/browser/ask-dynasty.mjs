@@ -13,15 +13,36 @@ try{
   const page=await browser.newPage();
   page.setDefaultTimeout(5000);
   await page.emulateMedia({reducedMotion:'reduce'});
-  let compoundAnswer;
+  let compoundAnswer,checkVisitors=true;
+  const checkedRoutes=[];
   const errors=[],requests=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
+    if(url.origin==='https://challenges.cloudflare.com' && url.pathname.endsWith('/api.js')){
+      return route.fulfill({contentType:'text/javascript',body:`
+        window.turnstile={
+          ready:fn=>fn(),
+          render:(target,options)=>{
+            document.querySelector(target).textContent='Checking';
+            queueMicrotask(()=>options.callback('test-proof-'+options.action));
+            return 'test-widget';
+          },
+          remove:()=>document.querySelector('#ask-verification').replaceChildren()
+        };
+      `});
+    }
     if(url.origin===worker&&['/plan','/answer'].includes(url.pathname)){
-      const headers={'Access-Control-Allow-Origin':new URL(base).origin,'Access-Control-Allow-Headers':'Content-Type'};
+      const headers={'Access-Control-Allow-Origin':new URL(base).origin,'Access-Control-Allow-Headers':'Content-Type, X-Dynasty-Verification'};
       if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
       assert.equal(req.headers().authorization,undefined);
+      if(checkVisitors){
+        if(!req.headers()['x-dynasty-verification']){
+          return route.fulfill({status:403,headers,json:{code:'verify',sitekey:'test-widget'}});
+        }
+        assert.equal(req.headers()['x-dynasty-verification'],'test-proof-'+url.pathname.slice(1));
+        checkedRoutes.push(url.pathname);
+      }
       const body=req.postDataJSON();
       requests.push(body);
       if(url.pathname==='/plan')return route.fulfill({headers,json:{plan}});
@@ -90,6 +111,9 @@ try{
   const factYears=()=>requests.at(-1).facts.map(f=>f.year);
   plan.years=['2027'];
   await send(q);
+  assert.deepEqual(checkedRoutes,['/plan','/answer']);
+  assert.equal(await page.locator('#ask-verification').textContent(),'');
+  checkVisitors=false;
   assert.equal(requests.length,2);
   assert.equal(requests[0].selected,'all seasons');
   assert.deepEqual(factYears(),allYears);

@@ -1,3 +1,4 @@
+import {postChat} from './ask-verification.js?v=20261218-1';
 import {periodFor,lookupYears,remember,retainFilters} from './ask-context.js?v=20261217-3';
 import {query} from './ask-data.js?v=20261217-2';
 import {present,attachMaps} from './ask-results.js?v=20261217-3';
@@ -256,16 +257,11 @@ export function mountAsk({seasons,dataset,navigate,mapAlignment}){
       ...requestPeriod(entries.map(s=>s.id),years,overall,change)};
     async function post(route,payload){
       signal.throwIfAborted();
-      const result=await fetch(worker+'/'+route,{method:'POST',signal,credentials:'omit',redirect:'error',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(fitPayload({...context,...payload},route==='plan'?11900:23900))});
-      const data=await result.json();
-      signal.throwIfAborted();
-      if(result.status===401)throw Error('The Ask Dynasty Worker still needs its public update.');
-      if(!result.ok)throw Error(data.error||'The chat service is unavailable.');
-      return data;
+      const body=JSON.stringify(fitPayload({...context,...payload},route==='plan'?11900:23900));
+      const progress=$('status').textContent;
+      return postChat(worker+'/'+route,route,body,signal,checking=>status(checking?'Checking that you’re a visitor…':progress));
     }
-    const timeout=setTimeout(()=>request.abort('timeout'),65000);
+    const timeout=setTimeout(()=>request.abort('timeout'),240000);
     try{
       const categories={},teamFields={},leaderKeys=new Set(),lower=new Set(),neutral=new Set();
       for(const entry of entries){
@@ -343,7 +339,7 @@ export function mountAsk({seasons,dataset,navigate,mapAlignment}){
       if(pending!==request)return;
       input.value=message;resizeInput();
       if(!dialog.open)return;
-      status(signal.reason==='stop'?'Stopped. Edit your question or send it again.':signal.aborted?'The request timed out. Try again.':
+      status(signal.reason==='stop'?'Stopped. Edit your question or send it again.':signal.aborted||err.name==='TimeoutError'?'The request timed out. Try again.':
         err instanceof TypeError||err instanceof SyntaxError?'Can’t reach Ask Dynasty. Check your connection and Worker deployment.':err.message);
     }finally{
       clearTimeout(timeout);

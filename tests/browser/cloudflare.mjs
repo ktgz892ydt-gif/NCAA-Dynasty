@@ -13,6 +13,7 @@ try{
   const status=await (await get('status')).json();
   assert.equal(status.service,'Ask Dynasty');
   assert.equal(status.sharedLimits,true);
+  assert.equal(status.edgeLimits,true);
   for(const path of ['cloudflare/worker.js','wrangler.jsonc','tests/ask-dynasty.mjs','data/seasons/2027/inputs/national-leaders.json','data/missing.json']){
     assert.equal((await get(path)).status(),404,path);
   }
@@ -28,6 +29,9 @@ try{
     await page.setViewportSize({width,height:920});
     const html=await page.goto(base+'?season='+year+'&view=leaders&category=SACKS');
     assert.match(html.headers()['content-type'],/text\/html/);
+    assert.equal(html.headers()['x-frame-options'],'DENY');
+    assert.equal(html.headers()['x-content-type-options'],'nosniff');
+    assert.match(html.headers()['content-security-policy'],/frame-ancestors 'none'/);
     await page.locator('#leadtbl tbody tr').first().waitFor();
     assert.equal(await page.locator('#leadpick').inputValue(),'SACKS');
     await page.locator('#ask-open').waitFor();

@@ -12,6 +12,7 @@ const add=(path,content=read(path))=>files.set(path,content);
 const addJSON=(path,value)=>add(path,JSON.stringify(value)+'\n');
 
 add('index.html');
+add('_headers',read('cloudflare/_headers'));
 for(const folder of ['assets','assets/views']){
   for(const file of readdirSync(join(root,folder),{withFileTypes:true})){
     if(file.isFile() && /^[\w-]+\.(js|css|webp)$/.test(file.name))add(folder+'/'+file.name);

@@ -3,6 +3,8 @@
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-15",
   "workers_dev": true,
+  "preview_urls": false,
+  "ratelimits": [{ "name": "CHAT_RATE", "namespace_id": "762812", "simple": { "limit": 4, "period": 60 } }],
   "build": { "command": "node cloudflare/build-site.mjs" },
   "assets": { "directory": "./dist/dynasty" },
   "observability": { "enabled": true },
