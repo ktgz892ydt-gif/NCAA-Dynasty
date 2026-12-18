@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
-const base='https://ktgz892ydt-gif.github.io/NCAA-Dynasty/';
-const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
+// In preview mode only mock the two AI requests. Load the site from Wrangler.
+const deployed=process.env.CLOUDFLARE_PREVIEW_URL;
+const base=deployed||'https://ktgz892ydt-gif.github.io/NCAA-Dynasty/';
+const worker=deployed?new URL(base).origin:'https://ask-dynasty.p64zwdpy7n.workers.dev';
 const plan={kind:'teams',teams:[],category:'',fields:['sos','w'],limit:3,sort:'sos',direction:'desc',
   years:[],filters:[{field:'sos',op:'>',value:'@Western Michigan'},{field:'w',op:'<',value:'@Western Michigan'}]};
 try{
@@ -16,7 +18,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url());
-    if(url.origin===worker){
+    if(url.origin===worker&&['/plan','/answer'].includes(url.pathname)){
       const headers={'Access-Control-Allow-Origin':new URL(base).origin,'Access-Control-Allow-Headers':'Content-Type'};
       if(req.method()==='OPTIONS')return route.fulfill({headers,status:204});
       assert.equal(req.headers().authorization,undefined);
@@ -38,6 +40,7 @@ try{
       return route.fulfill({headers,json:{answer:n+' teams in '+body.facts[0].year+' had a tougher schedule and fewer wins than Western Michigan.'}});
     }
     if(!url.href.startsWith(base))return route.abort();
+    if(deployed)return route.continue();
     const name=url.pathname.slice('/NCAA-Dynasty/'.length)||'index.html';
     const contentType={js:'text/javascript',html:'text/html',css:'text/css',json:'application/json',webp:'image/webp'}[name.split('.').at(-1)];
     return route.fulfill({contentType,body:await readFile(new URL('../../'+name,import.meta.url))});

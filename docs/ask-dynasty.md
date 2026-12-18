@@ -1,37 +1,44 @@
-# Ask Dynasty setup
+# Dynasty HQ and Ask Dynasty on Cloudflare
 
-The public dashboard remains on GitHub Pages. The chat uses the Worker at https://ask-dynasty.p64zwdpy7n.workers.dev and accepts requests from https://ktgz892ydt-gif.github.io. Keep the production host in assets/ask.js and the exact allowed origin in cloudflare/worker.js in sync if either changes.
+The existing [ask-dynasty Worker](https://ask-dynasty.p64zwdpy7n.workers.dev/) serves Dynasty HQ and the chat together after the first site deployment. The [GitHub Pages dashboard](https://ktgz892ydt-gif.github.io/NCAA-Dynasty/) stays available during the transition. Both use the same chat endpoints, OpenAI secret and usage counters.
 
-## Connect GitHub to the existing Worker once
+## One-time setup
 
-1. In GitHub Desktop, commit and push the changes to `main`, including [wrangler.jsonc](../wrangler.jsonc). Keep GitHub Pages enabled for the dashboard.
-2. In Cloudflare, open **Workers & Pages → ask-dynasty**. Confirm the existing production **Bindings** show `LIMITS` pointing to the current D1 database. Note the database name so you can compare it after deployment. Confirm **Settings → Variables and Secrets** lists `OPENAI_API_KEY` as a secret. Keep the key there. Never put it in GitHub or build variables.
-3. Open **Settings → Builds → Connect** on this same Worker. Choose GitHub, authorize access to just `ktgz892ydt-gif/NCAA-Dynasty` and select that repository. Use Cloudflare's automatically generated build token. See [Connect an existing Worker](https://developers.cloudflare.com/workers/ci-cd/builds/#connect-an-existing-worker).
-4. Use these [build settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+1. In **Workers & Pages → ask-dynasty**, confirm that **Bindings → LIMITS** points to your original D1 database. Note its name. Check **Settings → Variables and Secrets** for the encrypted production secret `OPENAI_API_KEY`. Leave the key there. Never paste it into the code, GitHub, or build variables.
+2. If the Worker is already connected to GitHub, review the settings below before pushing. In particular, replace the old Worker-only watch paths with `*` so season and dashboard updates deploy too.
+3. In GitHub Desktop, commit and push the full change set to `main`, including [wrangler.jsonc](../wrangler.jsonc) and [the packaging script](../cloudflare/build-site.mjs). Keep Pages enabled while verifying the transition.
+4. If the Worker is unconnected, open **Settings → Builds → Connect** on the existing Worker. Select GitHub and grant access to just `ktgz892ydt-gif/NCAA-Dynasty`. Use Cloudflare's automatically generated build token. [Cloudflare connection guide](https://developers.cloudflare.com/workers/ci-cd/builds/#connect-an-existing-worker)
 
-| Setting | Value |
+| Build setting | Value |
 | --- | --- |
 | Production branch | `main` |
 | Root directory | Repository root (default) |
 | Build command | `node tests/ask-dynasty.mjs` |
 | Deploy command | `npx --yes wrangler@4.175.0 deploy` |
 | Non-production branch builds | Off |
+| Include paths | `*` |
+| Exclude paths | Empty |
 | Node version | 24 (set `NODE_VERSION` to `24` if needed) |
 
-5. Save the connection. Under **Settings → Build → Build watch paths**, replace the default `*` include with two separate entries, `cloudflare/*` and `wrangler.jsonc`. Leave exclusions empty. [Watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/) are relative to the repository root. Changes to dashboard files and season data alone normally skip the Worker build.
-6. Check **Deployments** for a successful build of the latest commit on `main`. If connecting did not start a build, add a comment to `cloudflare/worker.js` and push it to trigger the first build. Verify the status below.
+[Build settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) and [watch paths](https://developers.cloudflare.com/workers/ci-cd/builds/build-watch-paths/) live in Cloudflare. If the first build does not start when connecting, push a small edit to the README once the settings are saved.
 
-## Verify a deployment
+## Verify the first site deployment
 
-Open [Worker status](https://ask-dynasty.p64zwdpy7n.workers.dev/). For the first automated release, expect `release` to be `20261217-3`, `configured` and `sharedLimits` both true, `queryVersion` 2, `access` public, `model` gpt-6.2-sol and `reasoningEffort` medium. This check makes no OpenAI calls. Confirm **Bindings → LIMITS** still shows the original database. The status flags confirm presence only.
+- Under **Deployments**, check that the active deployment matches the latest commit on `main`. Open [Dynasty HQ](https://ask-dynasty.p64zwdpy7n.workers.dev/). If you still see a JSON status message there, the combined release is not active yet.
+- Open [Worker status](https://ask-dynasty.p64zwdpy7n.workers.dev/status). The first combined release is `20261217-4`. Expect `configured` and `sharedLimits` both true, `queryVersion` 2, `access` public, `model` gpt-6.2-sol and `reasoningEffort` medium. This check makes no OpenAI calls. The two flags indicate that bindings are present. Confirm **Bindings → LIMITS** still shows the original database before using chat.
+- Open [2026 Sacks](https://ask-dynasty.p64zwdpy7n.workers.dev/?season=2026&view=leaders&category=SACKS) and [2027 Quad Maps](https://ask-dynasty.p64zwdpy7n.workers.dev/?season=2027&view=maps). Check both season tabs, Compare and History.
+- For an optional paid check, ask “How many teams had a tougher schedule and fewer wins than Western Michigan in 2027?” Expect 70 of 138 FBS teams. Expand Show data to check the filters.
+- Share the new Cloudflare link after these checks pass. Keep Pages active for old bookmarks until you decide to redirect or retire it. Existing query strings such as `?season=2026&view=leaders` work at the new root.
 
-Wrangler looks for the existing D1 binding by name. A missing binding can cause [automatic provisioning](https://developers.cloudflare.com/workers/wrangler/configuration/#automatic-provisioning) of a fresh database with empty counters. If the database has changed, restore the original binding before using chat. To permanently pin it, add the existing database's `database_id` alongside `binding` in the Wrangler configuration.
-
-For an optional paid check, refresh Dynasty HQ and ask “How many teams had a tougher schedule and fewer wins than Western Michigan in 2027?” Expect 70 of 138 FBS teams. Expand Show data to check the filters.
+Wrangler looks for the existing D1 binding by name. A missing binding can cause [automatic provisioning](https://developers.cloudflare.com/workers/wrangler/configuration/#automatic-provisioning) of a fresh database with empty counters. If the database changed, restore the original binding before using chat. To pin it, add the existing database's `database_id` alongside `binding` in the Wrangler configuration.
 
 ## Future updates
 
-Edit the Worker in GitHub and push to `main`. Cloudflare runs the offline chat tests before deploying. The separate GitHub Actions checks and GitHub Pages publication run independently. Keep changes to the browser and Worker compatible during rollout. Direct dashboard edits can be overwritten on the next build. If a release breaks chat, roll back under **Deployments** and revert the affected change in GitHub before the next push.
+Commit and push to `main` in GitHub Desktop. Workers Builds runs the offline chat tests, then Wrangler runs the packaging script and deploys the Worker and site as one version. GitHub Actions runs independently. Dashboard-only code edits in Cloudflare will be overwritten by Git deployments.
+
+Cloudflare serves static files first. The browser uses relative `/plan` and `/answer` endpoints on Cloudflare. GitHub Pages uses the existing Worker URL for those requests. The package contains HTML, browser assets, published season files, required national stats and comparisons between published years. Raw inputs, drafts, and the tests stay out of the static package. Files in the public GitHub repository remain public.
+
+If a release fails, use the existing GitHub Pages link while investigating. For a bad active release, roll back to the last working version in **Deployments** and correct the source in GitHub. Rolling back to a chat-only version restores JSON at the Worker root.
 
 ## Operation and cost
 
@@ -59,7 +66,7 @@ Dashboard links open the relevant season, retaining the chat in memory. Schedule
 
 For an assessment, the planner can request evidence such as schedule strength, adjusted efficiency and scoring margin. The writer can weigh evidence and describe uncertainty. Verify the interpretation against the scope line and Show data. The writer can still misinterpret a request or a result.
 
-### Checks after both deployments
+### Checks after deployment
 
 - “Who had the best fourth-down defense among our teams?” Across 2026 and 2027, Eastern allowed 12 of 31 (38.71%), Western 14 of 36 (38.89%) and Central 19 of 45 (42.22%).
 - “Show Western’s Q1 games in 2027.” Open the schedule link and check for two games and a 1–1 record.
@@ -68,6 +75,8 @@ For an assessment, the planner can request evidence such as schedule strength, a
 
 ## Local checks
 
-Run `node tests/ask-dynasty.mjs` on Node 24 or later. Run `node tests/browser/ask-dynasty.mjs` with Playwright installed. The tests use published season files, mock API traffic and a local SQLite counter. They require no real credentials. Live calls from local previews are intentionally disabled by the origin check.
+Run `node tests/ask-dynasty.mjs` on Node 24 or later. Run `node tests/browser/ask-dynasty.mjs` with Playwright installed. The tests use published season files, mock API traffic and a local SQLite counter. They require no real credentials. Use a local preview without production secrets. The chat on a static local preview has no backend.
 
 The validation workflow runs Node and headless browser checks on pushes and pull requests. Run the map suite separately with `node tests/browser/quad-maps.mjs`. Tests simulate the model and do not verify production deployment.
+
+For a combined local preview, run `npx --yes wrangler@4.175.0 dev --local`. In a second terminal run `node tests/browser/cloudflare.mjs` and `CLOUDFLARE_PREVIEW_URL=http://127.0.0.1:8787/ node tests/browser/ask-dynasty.mjs`. These check the packaged dashboard, status route, origin handling and chat UI without paid model calls.

@@ -2,7 +2,7 @@
 
 One static website for the Western Michigan, Eastern Michigan and Central Michigan dynasty, with a top-level tab for each published season. **2026 and 2027 are included, with 2027 selected by default.** Future data folders do not appear until explicitly added to the publication manifest.
 
-Live: https://ktgz892ydt-gif.github.io/NCAA-Dynasty/
+[Cloudflare dashboard](https://ask-dynasty.p64zwdpy7n.workers.dev/) after deployment · [GitHub Pages fallback](https://ktgz892ydt-gif.github.io/NCAA-Dynasty/)
 
 The **2027 update** includes 842 regular-season games, with exactly 12 games for every real team. Recorded championship and bowl contributions are removed before rates are recomputed. All 26 videos and two additional images are incorporated. The J. Taylor equal splits are labeled estimates, and other source limits remain explicit. See the [2027 source notes](data/seasons/2027/source-notes.md) and [capture status](data/seasons/2027/pending-capture.md). Preview locally:
 
@@ -12,7 +12,7 @@ python3 -B scripts/preview.py --port 8765
 
 ## Browse
 
-[Ask Dynasty](docs/ask-dynasty.md) adds a public chatbot for questions about published seasons. The setup guide covers automatic Cloudflare Worker deployments from GitHub, usage limits and testing. GitHub Pages serves the dashboard separately.
+[Ask Dynasty](docs/ask-dynasty.md) adds a public chatbot for questions about published seasons. The setup guide covers automatic deployment of the site and chat together from GitHub, usage limits and testing.
 
 Choose a year above the existing Dynasty, Head-to-Head, Schedules, National and Leaders navigation. All summaries, ratings, explanations and coverage notes follow that year. Links retain the selected year and section, for example `?season=2026&view=sched`.
 
@@ -49,7 +49,7 @@ The Résumé section shows the FOOT score and national rank, followed by WAPB an
 - `scripts/`: build, validate, initialize, publish and calculation commands.
 - `tests/fixtures/2026-baseline.json`: independent pre-migration statistical baseline.
 
-The site is still static and hosted with GitHub Pages. No database or backend is required.
+The dashboard reads static files. Cloudflare deploys them alongside the Ask Dynasty Worker using `wrangler.jsonc`. The build packages only browser files and published data into `dist/dynasty/`. D1 tracks chat usage. Browsing the dashboard requires no database or OpenAI calls.
 
 ## Build and check
 

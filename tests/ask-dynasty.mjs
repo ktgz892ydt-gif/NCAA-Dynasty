@@ -157,18 +157,25 @@ globalThis.fetch=async(url,init)=>{
   const text=data.text?JSON.stringify(base):'Answer';
   return Response.json({status:'completed',output:[{type:'reasoning',summary:[]},{type:'message',content:[{type:'output_text',text}]}]});
 };
-assert.equal((await request({method:'OPTIONS'})).status,204);
+for(const allowed of [origin,'https://worker.test']){
+  const preflight=await request({method:'OPTIONS',origin:allowed});
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),allowed);
+}
+assert.equal((await request({method:'GET',path:'data/missing.json'})).status,404);
+assert.equal((await request({method:'GET',path:'plan'})).status,404);
+assert.equal((await request({origin:'https://worker.test.invalid'})).status,403);
 assert.equal((await request({env:{}})).status,503);
 assert.equal((await request({env:{LIMITS:env.LIMITS}})).status,503);
 assert.equal((await request({env:{OPENAI_API_KEY:'fake-key'}})).status,503);
-assert.deepEqual(await (await request({method:'GET',path:''})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-3',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
+assert.deepEqual(await (await request({method:'GET',path:'status'})).json(),{service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-4',model:'gpt-6.2-sol',reasoningEffort:'medium',configured:true,sharedLimits:true});
 assert.equal((await request({origin:'https://someone.example'})).status,403);
 assert.equal((await request({payload:{question:'x'.repeat(501),selected:'2027'}})).status,400);
 assert.equal(calls.length,0);
 assert.deepEqual((await (await request()).json()).plan,base);
 assert.equal((await (await request({path:'answer',payload:{question:'Test',facts:[select({})]}})).json()).answer,'Answer');
 assert.equal(calls[0].store,false);assert.equal(calls[0].text.format.strict,true);
-const flexible=await request({payload:{question:'Compare WMU and CMU',selected:'all seasons',queryVersion:2}});
+const flexible=await request({origin:'https://worker.test',payload:{question:'Compare WMU and CMU',selected:'all seasons',queryVersion:2}});
 assert.equal(flexible.status,200);
 const schema=calls.at(-1).text.format.schema.properties.queries;
 assert.equal(schema.maxItems,4);
@@ -180,7 +187,7 @@ assert.ok(schema.items.required.includes('yearPhrase'));
 assert.ok(schema.items.required.includes('usePreviousPeriod'));
 assert.equal(schema.items.properties.usePreviousPeriod.type,'boolean');
 assert.ok(schema.items.required.includes('filterStage'));
-const answer=await request({path:'answer',payload:{question:'Compare WMU and CMU',facts:[select({})],queryVersion:2}});
+const answer=await request({origin:'https://worker.test',path:'answer',payload:{question:'Compare WMU and CMU',facts:[select({})],queryVersion:2}});
 assert.equal((await answer.json()).answer,'Answer');
 for(const call of calls){
   assert.equal(call.model,'gpt-6.2-sol');
@@ -189,7 +196,7 @@ for(const call of calls){
   assert.equal(call.store,false);
 }
 db.exec('UPDATE dynasty_calls SET n=1800 WHERE length(period)=7');
-assert.equal((await request()).status,429);
+assert.equal((await request({origin:'https://worker.test'})).status,429);
 db.exec('UPDATE dynasty_calls SET n=90 WHERE length(period)=10');
 db.exec('UPDATE dynasty_calls SET n=0 WHERE length(period)=7');
 assert.equal((await request()).status,429);

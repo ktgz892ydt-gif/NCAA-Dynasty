@@ -1,6 +1,6 @@
 // Ask Dynasty — deployed from main by Cloudflare Workers Builds.
 // Keep OPENAI_API_KEY in Worker secrets. Bind LIMITS to D1 before enabling public chat.
-const ORIGIN = 'https://ktgz892ydt-gif.github.io';
+const PAGES_ORIGIN = 'https://ktgz892ydt-gif.github.io';
 const model = 'gpt-6.2-sol';
 const reasoningEffort = 'medium';
 // Reasoning and visible output share this per-call budget.
@@ -97,19 +97,22 @@ async function allow(db){
 
 export default {
   async fetch(request,env){
-    const path=new URL(request.url).pathname;
+    // Cloudflare serves matched static files first, including the dashboard at /.
+    const url=new URL(request.url),path=url.pathname;
     const headers={'Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
     const reply=(value,status=200)=>Response.json(value,{status,headers});
     const ready=!!env.OPENAI_API_KEY?.trim();
-    if(request.method==='GET' && path==='/'){
-      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-3',model,reasoningEffort,configured:ready,sharedLimits:!!env.LIMITS});
+    if(request.method==='GET' && path==='/status'){
+      return reply({service:'Ask Dynasty',access:'public',queryVersion:2,release:'20261217-4',model,reasoningEffort,configured:ready,sharedLimits:!!env.LIMITS});
     }
-    if(request.headers.get('Origin')!==ORIGIN) return reply({error:'Use Dynasty HQ.'},403);
-    headers['Access-Control-Allow-Origin']=ORIGIN;
+    if(!['/plan','/answer'].includes(path)) return reply({error:'Unknown route.'},404);
+    const origin=request.headers.get('Origin');
+    if(origin!==url.origin && origin!==PAGES_ORIGIN) return reply({error:'Use Dynasty HQ.'},403);
+    headers['Access-Control-Allow-Origin']=origin;
     headers['Access-Control-Allow-Headers']='Content-Type';
     headers['Access-Control-Allow-Methods']='POST, OPTIONS';
     if(request.method==='OPTIONS') return new Response(null,{status:204,headers});
-    if(request.method!=='POST'||!['/plan','/answer'].includes(path)) return reply({error:'Unknown route.'},404);
+    if(request.method!=='POST') return reply({error:'Unknown route.'},404);
     // Public requests must always go through the shared daily and monthly counters.
     if(!ready||!env.LIMITS) return reply({error:'Ask Dynasty needs its API key and usage limits configured.'},503);
     const planning=path==='/plan';

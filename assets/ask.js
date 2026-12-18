@@ -2,7 +2,9 @@ import {periodFor,lookupYears,remember,retainFilters} from './ask-context.js?v=2
 import {query} from './ask-data.js?v=20261217-2';
 import {present,attachMaps} from './ask-results.js?v=20261217-3';
 
-const worker='https://ask-dynasty.p64zwdpy7n.workers.dev';
+// Keep existing GitHub Pages links working during the Cloudflare cutover.
+const worker=location.origin==='https://ktgz892ydt-gif.github.io'
+  ? 'https://ask-dynasty.p64zwdpy7n.workers.dev' : '';
 const $=id=>document.getElementById('ask-'+id);
 const text=(tag,content)=>{
   const node=document.createElement(tag);

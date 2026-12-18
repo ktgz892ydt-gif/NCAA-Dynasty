@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: '24'
       - run: node tests/ask-dynasty.mjs
+      - name: Check dashboard and Worker packaging without deploying
+        run: npx --yes wrangler@4.175.0 deploy --dry-run
       - run: npm install --no-save --no-package-lock playwright@1.62.1
       - name: Locate preinstalled Chrome
         run: |

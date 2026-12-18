@@ -76,7 +76,7 @@ python3 -B scripts/publish_season.py --season 2027
 python3 -B scripts/validate_season.py --all
 ```
 
-This only registers the season locally, with the latest year as default. Review the entire change set in GitHub Desktop, commit and push. Verify both the new tab and an older season after GitHub Pages updates.
+This only registers the season locally, with the latest year as default. Review the entire change set in GitHub Desktop, commit and push. Verify both the new tab and an older season after the [Cloudflare deployment](ask-dynasty.md) finishes.
 
 ## Correcting an archived season
 

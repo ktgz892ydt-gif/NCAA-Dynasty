@@ -3,6 +3,8 @@
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-15",
   "workers_dev": true,
+  "build": { "command": "node cloudflare/build-site.mjs" },
+  "assets": { "directory": "./dist/dynasty" },
   "observability": { "enabled": true },
   "secrets": { "required": ["OPENAI_API_KEY"] },
   // Deploy to the existing Worker. Wrangler reuses its bound LIMITS database.
